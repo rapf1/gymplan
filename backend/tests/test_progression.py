@@ -83,10 +83,12 @@ def test_ut_19_after_reps_ceiling_load_goes_up():
 def test_ut_22_e1rm_not_computed_above_effort_cap():
     """UT-22: 10 reps at RIR 1 (11 total effort) is beyond the cap -> None.
 
-    The cap is 15, not the PRD's original 10: with 10 almost no beginner
-    prescription could produce an e1RM (8-12 reps at RIR 2-3 gives 10-15), which
-    starved both FR-112's deload trigger and the L3 research data. Raising the
-    cap keeps the formula unchanged and still refuses genuinely high-rep sets.
+    The cap is 10, exactly as FR-111 states. An earlier attempt raised it to 15
+    so beginner prescriptions would produce an e1RM, but the PRD pins the number
+    and CLAUDE.md makes PRD numbers win over code, so it is back to 10. The
+    resulting gap (almost no beginner set yields an e1RM) is pinned separately by
+    test_prd_gap_e1rm_is_unreachable_for_beginner_prescriptions and recorded in
+    progress.txt for a PRD amendment.
     """
     from app.engine.training import e1rm
 

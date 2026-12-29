@@ -113,6 +113,11 @@ def test_profile_write_requires_age_check(fresh_db):
     r = client.put("/v1/profile", json=_profile_body(), headers=auth)
     assert r.status_code == 403, f"harus 403, bukan 500/201: {r.text}"
     assert r.json()["error"]["code"] == "STATUS_BLOCKED"
+    # The message must name the age check: the consent gate raises the same code
+    # and status, so without this the test cannot tell which gate blocked. With
+    # consent still active (asserted above), a consent-gate message here would
+    # mean age_gate had been skipped.
+    assert "Cek usia" in r.json()["error"]["message"]
     assert _count(dsn, "profiles") == 0
 
 

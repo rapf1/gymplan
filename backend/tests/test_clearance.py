@@ -192,28 +192,36 @@ def test_cannot_clear_someone_elses_screening(fresh_db):
     assert still_held["training_status"] == "ditahan"
 
 
-@pytest.mark.parametrize("days", [90, 91])
-def test_safe_004_gap_is_training_gap_not_screening_age(days):
+@pytest.mark.parametrize(
+    ("screening_age_days", "training_gap_days", "expected", "why"),
+    [
+        (30, 120, True, "jeda latihan panjang meski baru diskrining"),
+        (120, 1, False, "diskrining lama tapi masih latihan, belum setahun"),
+        (30, 2, False, "baru diskrining, masih latihan"),
+    ],
+)
+def test_safe_004_gap_is_training_gap_not_screening_age(
+    screening_age_days, training_gap_days, expected, why
+):
     """SAFE-004: the >90 day trigger is a *training* gap, not the screening's age.
 
-    The two are different clocks. Someone screened 30 days ago who has not
-    trained for 120 days must be re-screened before loading resumes; someone
-    screened 120 days ago who trained yesterday needs nothing new. The earlier
-    implementation compared the screening's own age against 90 days, which fires
-    for every long-running user and never for the returning one.
+    Two different clocks. Each case below separates them: the first would pass
+    under either clock, the second fails under a screening-age rule (120 > 90)
+    but must not fire because the user trains, and the third fails under neither.
+    A test that only varied the training gap would not prove which clock the
+    implementation reads.
     """
     from app.domain.rescreening import needs_rescreening
 
     today = dt.date(2026, 12, 29)
-    screened = today - dt.timedelta(days=30)
+    screened = today - dt.timedelta(days=screening_age_days)
 
-    # Screened 30 days ago, no training for N days: only > 90 triggers re-screening.
     assert needs_rescreening(
         last_screened_on=screened,
         today=today,
         new_symptom=False,
-        days_since_last_training=days,
-    ) is (days > 90)
+        days_since_last_training=training_gap_days,
+    ) is expected, why
 
 
 def test_safe_004_training_gap_boundary_is_90_days():

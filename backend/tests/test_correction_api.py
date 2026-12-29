@@ -137,9 +137,11 @@ def test_correction_requires_consent_free_token_but_writes_nothing(fresh_db):
     auth = {"Authorization": f"Bearer {token}"}
 
     r = _evaluate(client, auth)
-    # Without a profile the height/sex/floor are unknown, so the endpoint must
-    # refuse rather than invent defaults.
-    assert r.status_code in (403, 404), r.text
+    # Without a profile the endpoint must refuse rather than invent defaults.
+    # 403 is the gate; 404 alone would mean the gate let it through, so pin the
+    # gate specifically -- accepting both could not distinguish the two.
+    assert r.status_code == 403, r.text
+    assert r.json()["error"]["code"] == "STATUS_BLOCKED"
 
 
 def test_correction_requires_a_token(fresh_db):

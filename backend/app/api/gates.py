@@ -7,8 +7,9 @@ both gates before it reaches the database:
 * SAFE-001 -- the age check ran, which is the only thing that can create the
   ``users`` row and therefore the only place a birth date is stored.
 
-Declaring the dependency is not enough on its own: ``assert_health_routes`` in
-``app/main.py`` fails at boot if a /v1 route touching health tables forgets it.
+Declaring the dependency is not enough on its own: ``assert_health_routes`` (in
+this module) fails at boot if a /v1 route touching health tables forgets it, and
+it also fails if detection goes blind rather than passing over an empty set.
 """
 
 from __future__ import annotations
@@ -80,6 +81,13 @@ HEALTH_TABLES = (
     "adherence_reports", "adverse_events",
 )
 
+# `users` is deliberately NOT in the list above. Its only health column is
+# birth_date, but the table name also appears in handlers that merely echo
+# onboarding state (e.g. planning/initial-rir), so matching the bare word would
+# produce false positives and force gates on routes that read no health data.
+# Routes that read users.birth_date cite it explicitly below.
+BIRTH_DATE_MARKERS = ("birth_date",)
+
 # Routes that legitimately touch a health table without a gate, with the reason.
 # Everything else is detected automatically, so a new health route cannot be
 # forgotten -- that is exactly how GET /v1/profile slipped through when this was
@@ -97,6 +105,10 @@ GATE_EXEMPT = {
 }
 
 GATE_NAMES = frozenset({"health_data_gate", "health_gate", "age_gate"})
+
+# The real app has well over this many health routes. Requiring a floor means a
+# broken detector fails the boot instead of silently checking nothing.
+MIN_DETECTED_HEALTH_ROUTES = 3
 
 
 def _called_names(source: str) -> set[str]:
@@ -148,7 +160,9 @@ def _resolve_helper(endpoint, module, name: str):
 def _source_names_health_table(source: str) -> bool:
     import re
 
-    return any(re.search(rf"\b{table}\b", source) for table in HEALTH_TABLES)
+    patterns = [rf"\b{table}\b" for table in HEALTH_TABLES]
+    patterns += [rf"\b{marker}\b" for marker in BIRTH_DATE_MARKERS]
+    return any(re.search(pattern, source) for pattern in patterns)
 
 
 def _touches_health_table(endpoint, *, seen: set[str] | None = None) -> bool:
@@ -200,22 +214,29 @@ def _touches_health_table(endpoint, *, seen: set[str] | None = None) -> bool:
     return False
 
 
-def assert_health_routes(app) -> None:
+def assert_health_routes(app, *, min_detected: int | None = None) -> None:
     """Fail at boot if any route touching health data lacks a gate.
 
     Detection is automatic (see ``_touches_health_table``) with an explicit,
     justified exemption list, so a newly added health route cannot ship ungated
     just because nobody remembered to add it here.
+
+    ``min_detected`` defaults to the production floor; small probe apps in tests
+    lower it, but the shipped app is always checked against the real minimum.
     """
     from app.main import _iter_api_routes  # single walker, one place
 
+    floor = MIN_DETECTED_HEALTH_ROUTES if min_detected is None else min_detected
+
     ungated: list[str] = []
+    detected = 0
     for path, route, router_deps in _iter_api_routes(app):
         methods = (getattr(route, "methods", set()) or set()) - {"HEAD", "OPTIONS"}
         if not methods:
             continue
         if not _touches_health_table(getattr(route, "endpoint", None)):
             continue
+        detected += 1
         names = _route_dependency_names(getattr(route, "dependant", None))
         names |= {getattr(d, "__name__", str(d)) for d in router_deps}
         for method in sorted(methods):
@@ -224,6 +245,15 @@ def assert_health_routes(app) -> None:
                 continue
             if not (GATE_NAMES & names):
                 ungated.append(key)
+
+    # A guard that inspects nothing always passes, which is worse than no guard:
+    # it looks like protection. Detection is text-based, so a refactor could make
+    # it blind; that must be a loud boot failure, not a silent green.
+    if detected < floor:
+        raise RuntimeError(
+            f"Pemeriksaan gerbang vakum: hanya {detected} route kesehatan terdeteksi "
+            f"(minimal {floor}). Deteksi kemungkinan rusak."
+        )
 
     if ungated:
         raise RuntimeError(f"Route data kesehatan tanpa gerbang: {sorted(set(ungated))}")

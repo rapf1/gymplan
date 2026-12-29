@@ -96,6 +96,7 @@ def create_screening(
     user_id: CurrentUser,
     request: Request,
     _consent: None = Depends(health_gate_dep),  # noqa: B008
+    _health: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
     training, nutrition, referral = evaluate(payload.answers)
     with user_transaction(database_url(request), user_id) as conn:

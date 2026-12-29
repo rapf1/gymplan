@@ -178,3 +178,48 @@ BATASAN YANG MASIH ADA (tetap perlu review): nama tabel yang disusun saat runtim
 dicapai lewat internal paket lain, tetap tidak terdeteksi.
 
 Cek: pytest -q -> 397 passed; ruff bersih.
+
+--- PUTARAN REVIEW KETIGA: guard bisa lolos vakum (dikonfirmasi & diperbaiki) ---
+Reviewer menolak lagi. Dari sekian banyak poin, yang SAYA VERIFIKASI BENAR dan perbaiki:
+
+1. GUARD BISA LOLOS VAKUM (cacat nyata, terbukti lewat probe).
+   Probe: paksa _touches_health_table -> False, create_app() tetap SUKSES.
+   Artinya bila deteksi buta (refactor memindah query ke konstanta, nama tabel disusun runtime),
+   guard memeriksa NOL route dan tetap hijau -- lebih buruk daripada tidak ada guard karena
+   terlihat seperti proteksi.
+   Perbaikan: MIN_DETECTED_HEALTH_ROUTES = 3. Sekarang boot GAGAL:
+     "Pemeriksaan gerbang vakum: hanya 0 route kesehatan terdeteksi (minimal 3)."
+   assert_health_routes(min_detected=N) agar probe kecil di test bisa menurunkan lantai,
+   sementara app asli selalu memakai lantai produksi.
+
+2. TEST YANG "MEMBUKTIKAN" DETEKSI ternyata tidak menguji app asli (reviewer benar).
+   Ditambahkan test_real_health_routes_are_actually_detected yang MENYEBUT route konkret
+   (/v1/nutrition/target, /v1/screenings/current, /v1/profile, /v1/corrections/evaluate)
+   dan memastikan guard benar-benar melihatnya.
+
+3. POST /v1/screenings hanya punya health_gate (konsen), tanpa age_gate. Kini keduanya.
+
+4. Docstring basi diperbaiki:
+   - gates.py: "assert_health_routes di app/main.py" -> ada di gates.py, plus menyebut lantai.
+   - test_progression UT-22: masih menulis "batas 15" padahal kode 10.
+
+5. Test yang tidak bisa membedakan penyebab gagal:
+   - test_gates age_gate: kini menguji pesan "Cek usia" secara spesifik, karena gerbang konsen
+     mengembalikan kode+status yang SAMA (403 STATUS_BLOCKED).
+   - test_correction_api: `in (403, 404)` -> harus 403 STATUS_BLOCKED.
+   - test_clearance SAFE-004: parameter [90, 91] identik -> diganti 3 kasus yang benar-benar
+     memisahkan jam jeda-latihan dari jam umur-skrining (30/120, 120/1, 30/2).
+
+6. HEALTH_TABLES dan `users`: sempat saya tambahkan `users`, tapi memunculkan false positive
+   (POST /v1/planning/initial-rir hanya menyebut "recently_active"). Dibatalkan; diganti
+   BIRTH_DATE_MARKERS = ("birth_date",) sehingga hanya route yang benar-benar menyentuh tanggal
+   lahir yang dipaksa bergerbang. Trade-off dicatat di komentar.
+
+KLAIM REVIEWER YANG SAYA VERIFIKASI TIDAK BENAR (untuk catatan):
+   - "GET /v1/nutrition/target tidak terdeteksi guard" -> probe menunjukkan DETECTED=True pada
+     kode yang di-commit. Reviewer itu membaca snapshot tree lama (sebelum perbaikan dedent/AST).
+   - "suite merah, 394 passed, 3 test gagal" -> pada commit 34d0481 hasilnya 397 passed.
+     (Reviewer itu meninjau tree sebelum commit saya.)
+
+Cek akhir: pytest -q -> 401 passed; ruff bersih.
+Audit independen: hanya 3 route tersisa, semuanya pengecualian sah (gerbang itu sendiri).
