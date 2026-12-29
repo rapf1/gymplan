@@ -104,10 +104,12 @@ jobs:
           fi
 
           # Only tolerate the single known finding. Anything else = real failure.
-          # A license string such as "MIT; MIT License" is split on ';' so a
-          # combined declaration is judged token by token, not as one blob.
-          # Note: regex alternation order matters (BSD-2-Clause before BSD), so
-          # BSD-2-Clause|BSD-3-Clause are listed before any bare BSD token.
+          # License expressions combine with different meaning:
+          #   "A OR B"    -> the dependency may be taken under either, so one
+          #                  allowed branch is enough.
+          #   "A AND B" and "A; B" -> every obligation applies, so ALL tokens
+          #                  must be allowed (e.g. httpx2 = BSD-3-Clause AND MIT).
+          # Split on OR first, then on AND/;, and judge each token.
           ALLOW="^(MIT|MIT License|BSD-2-Clause|BSD-3-Clause|Apache-2.0|ISC|Python-2.0|PSF-2.0|LGPL-3.0-only)$"
           # grep -v exits 1 when it finds nothing to print, which is the GOOD
           # case here. Capture with an explicit status check instead of "|| true"
@@ -118,9 +120,22 @@ jobs:
               | tail -n +2 \
               | awk -F'","' '{print $3}' \
               | sed 's/^"//; s/"$//' \
-              | sed 's/ OR /\n/g; s/;/\n/g' \
-              | sed 's/^ *//; s/ *$//' \
-              | grep -Ev "$ALLOW"
+              | while IFS= read -r expr; do
+                  case "$expr" in
+                    *" OR "*)
+                      # OR: keep the expression only if NO branch is allowed.
+                      ok=0
+                      for part in $(printf '%s' "$expr" | sed 's/ OR /\n/g'); do
+                        printf '%s' "$part" | sed 's/^ *//; s/ *$//' | grep -Eq "$ALLOW" && ok=1
+                      done
+                      [ "$ok" -eq 0 ] && printf '%s\n' "$expr"
+                      ;;
+                    *)
+                      printf '%s' "$expr" | sed 's/ AND /\n/g; s/;/\n/g' \
+                        | sed 's/^ *//; s/ *$//' | grep -Ev "$ALLOW"
+                      ;;
+                  esac
+                done
           )
           collect_status=$?
           set -e

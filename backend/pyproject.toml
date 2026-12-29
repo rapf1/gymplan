@@ -6,11 +6,22 @@ build-backend = "setuptools.build_meta"
 name = "gymplan-backend"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = []
+# Runtime API stack (T-010). License-checked against the T-004 allowlist:
+# fastapi/uvicorn/pyjwt are MIT/BSD-3-Clause. Deliberately NO `cryptography`
+# (pulls cffi MIT-0 + certifi MPL-2.0) until the licensing decision lands;
+# RS256 verification is therefore not enabled yet.
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pyjwt>=2.9",
+]
 
 [project.optional-dependencies]
 # psycopg = PostgreSQL driver, needed only by the DB migration/RLS tests (T-003).
-dev = ["pytest>=8", "ruff>=0.5", "psycopg[binary]>=3"]
+# NOTE: psycopg/psycopg-binary are LGPL-3.0-only - temporary exception pending
+# legal review (PRD Lampiran 5); see backend/db/README or progress.txt.
+# httpx2 (not httpx: httpx pulls certifi MPL-2.0) is what starlette's TestClient uses.
+dev = ["pytest>=8", "ruff>=0.5", "psycopg[binary]>=3", "httpx2>=2"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

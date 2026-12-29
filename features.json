@@ -32,7 +32,7 @@
     "milestone": "M1",
     "description": "Login email OTP dan Google (NFR-012, NFR-013, NFR-014)",
     "check": "python -m pytest tests/test_auth.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-011",
