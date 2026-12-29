@@ -43,17 +43,40 @@ def test_fr_112_deload_never_goes_below_one_set():
     assert out["items"][0]["sets"] == 1
 
 
-def test_fr_112_deload_after_seven_consecutive_weeks():
+def test_fr_112_deload_after_seven_weeks_falls_on_week_eight():
+    """FR-112 as written: after 7 consecutive weeks the 8th is a deload.
+
+    This is a genuine PRD problem, not a coding preference: PRD L3 measures the
+    final e1RM on week 8, so the study endpoint lands on a deload week. The rule
+    is kept as the PRD states it, and the collision is handled on the study side
+    via ``measurement_week``; the underlying contradiction is recorded in
+    progress.txt as a question for the PRD owner.
+    """
+    from app.domain.deload import is_deload_week, needs_deload
+
+    assert needs_deload(consecutive_weeks=7, e1rm_dropping=False) is True
+    assert needs_deload(consecutive_weeks=6, e1rm_dropping=False) is False
+    assert [is_deload_week(w) for w in range(1, 10)] == [
+        False, False, False, False, False, False, False, True, False,
+    ]
+
+
+def test_fr_112_measurement_week_avoids_a_deload():
+    """The L3 endpoint moves off the deload week rather than changing FR-112."""
+    from app.domain.deload import is_deload_week, measurement_week
+
+    assert is_deload_week(8) is True
+    assert measurement_week(study_weeks=8) == 7
+    assert is_deload_week(measurement_week(study_weeks=8)) is False
+
+
+def test_fr_112_needs_deload_after_seven_weeks():
+    """FR-112 as written: seven consecutive weeks, or a falling e1RM."""
     from app.domain.deload import needs_deload
 
     assert needs_deload(consecutive_weeks=7, e1rm_dropping=False) is True
     assert needs_deload(consecutive_weeks=6, e1rm_dropping=False) is False
-
-
-def test_fr_112_deload_when_e1rm_drops_twice():
-    from app.domain.deload import needs_deload
-
-    assert needs_deload(consecutive_weeks=3, e1rm_dropping=True) is True
+    assert needs_deload(consecutive_weeks=2, e1rm_dropping=True) is True
 
 
 # ------------------------------------------------------------------ FR-114

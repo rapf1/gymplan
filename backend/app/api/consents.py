@@ -63,6 +63,16 @@ def database_url(request: Request) -> str:
 @router.post("/consents", status_code=201)
 def grant_consent(payload: ConsentIn, user_id: CurrentUser, request: Request) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
+        # PRD B puts consent before the age check, and consents.user_id has a
+        # foreign key to users. The row is created here WITHOUT a birth date
+        # (migration 0003 made it nullable); API-02 fills it in, and only when
+        # the age is eligible, so SAFE-001 still stores nothing for a refusal.
+        # A placeholder date must never be used: it would corrupt every age and
+        # BMR calculation downstream.
+        conn.execute(
+            "insert into users (id) values (%s) on conflict (id) do nothing",
+            (user_id,),
+        )
         row = conn.execute(
             "insert into consents (id, user_id, purpose, doc_version, granted_at) "
             "values (%s, %s, %s, %s, now()) "
@@ -107,16 +117,21 @@ def list_consents(user_id: CurrentUser, request: Request) -> dict[str, list[dict
 
 
 def health_gate(request: Request, user_id: CurrentUser) -> None:
-    """FR-001: refuse to ask health questions without the health consents."""
+    """FR-001: refuse to ask health questions without the health consents.
+
+    Only the **latest** row per purpose counts. A withdrawn purpose must not be
+    reopened by an older still-active row, so the resolution is explicitly
+    order-aware (newest ``granted_at`` wins) instead of collecting every row
+    that happens to have ``withdrawn_at is null``.
+    """
     with user_transaction(database_url(request), user_id) as conn:
-        active = {
-            row[0]
-            for row in conn.execute(
-                "select distinct purpose from consents "
-                "where user_id = %s and withdrawn_at is null",
-                (user_id,),
-            ).fetchall()
-        }
+        rows = conn.execute(
+            "select distinct on (purpose) purpose, withdrawn_at "
+            "from consents where user_id = %s "
+            "order by purpose, granted_at desc, id desc",
+            (user_id,),
+        ).fetchall()
+    active = {purpose for purpose, withdrawn_at in rows if withdrawn_at is None}
     if not set(HEALTH_PURPOSES) <= active:
         raise ApiError(
             403, STATUS_BLOCKED, "Persetujuan pemrosesan data kesehatan diperlukan.", None

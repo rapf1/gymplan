@@ -122,6 +122,39 @@ def test_birthday_not_yet_reached_is_not_counted(fresh_db):
     assert r.json()["eligible"] is False
 
 
+def test_ut_09_boundary_ages_are_inclusive():
+    """UT-09: 19 and 60 are accepted; 18 and 61 are refused.
+
+    Explicit both-sides assertion, because the upper bound previously had no
+    test that could fail: a 61-year-old born 1965 also failed the lower bound,
+    so removing `<= 60` left the suite green.
+    """
+    from app.domain.age import is_eligible
+
+    today = dt.date(2026, 12, 29)
+    assert is_eligible(dt.date(2007, 12, 29), today) is True   # exactly 19
+    assert is_eligible(dt.date(2008, 12, 29), today) is False   # exactly 18
+    assert is_eligible(dt.date(1966, 12, 29), today) is True    # exactly 60
+    assert is_eligible(dt.date(1965, 12, 28), today) is False   # 61 years + 1 day
+    # A 61-year-old far from the lower bound: isolates the upper bound alone.
+    assert is_eligible(dt.date(1950, 1, 1), today) is False
+
+
+def test_age_check_accepts_60_and_refuses_61(fresh_db):
+    """SAFE-001 over the API: the store-nothing rule holds for the upper bound too."""
+    client = _client(fresh_db.dsn)
+
+    refused = _age_check(client, uuid.uuid4(), "1965-12-28")
+    assert refused.status_code == 200
+    assert refused.json()["eligible"] is False, "usia 61 harus ditolak"
+    # SAFE-001: the refused user's data is not stored at all.
+    assert _rows(fresh_db.dsn) == dict.fromkeys(TABLES, 0)
+
+    accepted = _age_check(client, uuid.uuid4(), "1966-12-29")
+    assert accepted.status_code == 200
+    assert accepted.json()["eligible"] is True
+
+
 def test_invalid_birth_date_is_400_invalid_field(fresh_db):
     client = _client(fresh_db.dsn)
     for bad in ("not-a-date", "2030-01-01", ""):

@@ -1,0 +1,22 @@
+-- 0003_users_birth_date_optional.sql
+--
+-- PRD B puts consent before the age check, and consents.user_id has a foreign
+-- key to users(id). With users.birth_date NOT NULL, a consent could only be
+-- recorded after the age check, so the first onboarding call failed with a
+-- foreign-key error (500) instead of recording the consent.
+--
+-- Making birth_date nullable lets the consent create the bare users row, while
+-- SAFE-001 still guarantees a refused age stores no health data: the age check
+-- is the only place that writes birth_date, it writes it only when eligible,
+-- and age_gate treats a null birth date as "age never checked".
+-- A placeholder date is never used -- that would corrupt every age calculation.
+--
+-- DEVIATION FROM PRD I3 (declared, not silent): the PRD schema says
+-- `birth_date date not null`. backend/db/schema.sql still mirrors the PRD and is
+-- deliberately not edited (it is the PRD reference copy). This migration is the
+-- running schema's source of truth, and the deviation is recorded in
+-- progress.txt for the PRD owner to accept or reject.
+--
+-- Idempotent: safe to re-run.
+
+alter table users alter column birth_date drop not null;

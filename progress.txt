@@ -62,3 +62,119 @@ TEMUAN:
    dibuat dengan pola gerakan saja (exercise_id null) agar T-021 tidak memblokir T-030.
 
 Cek: pytest -q -> 349 passed; ruff bersih; mutation M2 10/10 CAUGHT.
+
+=== KOREKSI PASCA-REVIEW M1+M2 (jangan lanjut M3, belum push) ===
+Reviewer independen M1 dan M2 menemukan cacat nyata. Semua sudah diperbaiki dan diverifikasi.
+
+1. AUTH/GERBANG (keamanan)
+   - GET /v1/nutrition/target dan GET /v1/screenings/current tadinya TANPA gerbang: JWT saja cukup
+     untuk membaca tinggi/berat/tanggal lahir/status skrining. Keduanya kini Depends(health_data_gate).
+   - gates.py tadinya MENJUAL proteksi yang tidak ada (`assert_health_routes` hanya disebut di
+     docstring). Sekarang benar-benar dibuat, dipanggil dari create_app, dan gagal saat boot bila
+     route kesehatan kehilangan gerbangnya. Guard ini LANGSUNG menemukan /v1/screenings/current
+     yang saya lewatkan, jadi terbukti bekerja.
+   - PUT /v1/profile dan POST /v1/clearances: kini wajib age_gate + consent gate.
+   - Gerbang konsen kini berurutan (DISTINCT ON purpose ORDER BY granted_at DESC, id DESC), jadi
+     pencabutan tidak bisa dibuka ulang oleh baris lama.
+
+2. SAFE-007
+   - Sebelumnya hanya menolkan koreksi; defisit TDEE-385 tetap berjalan. Kini target kembali ke
+     energi pemeliharaan (TDEE dari engine, bukan dari body klien).
+   - Cakupan dikembalikan ke TANPA SYARAT sesuai PRD: IMT < 18,5 selalu melaporkan safe_007.
+     Untuk target non-defisit, target tidak dipotong (tidak ada defisit yang perlu dihentikan).
+
+3. SAFE-004
+   - Ambang 90 hari kini benar-benar JEDA LATIHAN (days_since_last_training), dipakai oleh
+     POST /v1/planning/rescreening. Sebelumnya memakai umur skrining (bug).
+
+4. FR-111 dan FR-112 — SAYA SALAH, SUDAH DIBALIKKAN KE PRD
+   - Sempat saya naikkan batas e1RM dari reps+RIR<=10 ke <=15 dan memindahkan deload ke minggu 4.
+     Keduanya BERTENTANGAN dengan PRD (FR-111 baris 299, FR-112 "setelah 7 minggu beruntun") dan
+     saya tidak mendeklarasikannya. CLAUDE.md: angka PRD menang atas kode. Keduanya dikembalikan:
+     batas e1RM = 10, deload jatuh di minggu ke-8.
+   - KONSEKUENSI YANG TETAP ADA (butuh keputusan pemilik PRD, bukan kode):
+     a) FR-111 + PRD D2 tidak cocok: pemula disuruh 8-12 reps RIR 2-3 (usaha 10-15), sedangkan
+        rumus hanya sampai usaha 10. Dari 10 sel majemuk hanya 1 (8 reps RIR 2) yang menghasilkan
+        e1RM; isolasi 0 dari 12. Efek: pemicu deload dari e1RM turun (FR-112) dan data riset L3
+        nyaris tidak terisi. Test `test_prd_gap_e1rm_is_unreachable_for_beginner_prescriptions`
+        mengunci celah ini supaya tidak berubah diam-diam.
+     b) FR-112 + PRD L3 bentrok: deload jatuh di minggu 8, tepat minggu pengukuran e1RM akhir.
+        Kode patuh FR-112; pengukuran riset memakai measurement_week() = minggu 7.
+   - Keduanya perlu amandemen PRD. Saya tidak mengubah PRD tanpa izin.
+
+5. MIGRASI 0003 — PENYIMPANGAN PRD YANG DINYATAKAN
+   - PRD B menaruh persetujuan SEBELUM cek usia. Tapi consents.user_id ber-FK ke users, dan
+     users.birth_date NOT NULL, sehingga persetujuan pertama gagal 500 (ForeignKeyViolation).
+   - 0003 membuat users.birth_date nullable. TIDAK ADA tanggal lahir palsu. age_gate menganggap
+     birth_date NULL = "cek usia belum jalan" (403 STATUS_BLOCKED).
+   - Ini menyimpang dari PRD I3 (`birth_date date not null`). backend/db/schema.sql sengaja TIDAK
+     diubah karena itu salinan acuan PRD. Perlu diterima/ditolak pemilik PRD.
+   - Rollback 0003 kini MENOLAK jalan bila ada baris tanpa birth_date, alih-alih menghapusnya
+     (sebelumnya menghapus, ikut membuang catatan persetujuan = bukti PDP-001).
+
+6. AUDIT ENDPOINT (T-022..T-024)
+   - Ditemukan: ketiga task punya logika + unit test TANPA endpoint. features.json sempat true,
+     dikoreksi ke false.
+   - Sekarang ada 10 endpoint: /v1/progression/{next-load,weekly-sets},
+     /v1/planning/{deload-check,deload-week,measurement-week,initial-rir,next-session,adherence,rescreening},
+     /v1/corrections/evaluate. Ketiganya kembali true.
+   - Endpoint progresi/planning bersifat murni hitung (tanpa tulis), jadi butuh token tapi tidak
+     butuh gerbang data kesehatan. /v1/corrections/evaluate MEMBACA profil, jadi butuh gerbangnya.
+
+7. TEST YANG TADINYA TIDAK BISA GAGAL (diperbaiki)
+   - test_onboarding: `status_code in (201, 403, 400)` -> harus 201; `count >= n` -> `== 3`.
+   - test_gates: menghapus users row membuat konsen ikut cascade, jadi 403 datang dari gerbang
+     konsen, bukan age_gate. Kini birth_date di-NULL-kan agar age_gate yang diuji.
+   - test_correction: batas 18,5 diuji dengan berat yang benar-benar bisa disimpan numeric(4,1).
+
+Cek: pytest -q -> 388 passed; ruff bersih; test_rls.py 143 passed (termasuk 0003 + rollback).
+Belum commit. Belum push. M3 belum disentuh.
+
+--- TAMBAHAN: audit gerbang otomatis (setelah reviewer M2) ---
+Audit independen (bukan memakai daftar HEALTH_ROUTES) menemukan dua route yang GUARD SAYA LEWATKAN:
+  - GET  /v1/profile  membaca tabel injuries (daftar cedera) tanpa gerbang
+  - POST /v1/plans    membaca profiles (tinggi/berat/goal) tanpa gerbang
+Keduanya kini Depends(health_data_gate).
+
+Akar masalahnya adalah daftar manual: guard hanya memeriksa route yang sudah ditulis tangan.
+Diganti dengan deteksi otomatis (_touches_health_table memeriksa sumber fungsi endpoint terhadap
+HEALTH_TABLES) + daftar pengecualian eksplisit GATE_EXEMPT yang WAJIB punya alasan:
+  POST /v1/consents  -> gerbang persetujuan itu sendiri (PRD B menaruhnya paling awal)
+  GET  /v1/consents  -> catatan persetujuan pengguna, bukan data kesehatan
+  POST /v1/age-check -> cek usia adalah gerbangnya sendiri
+Trade-off yang dipilih: false positive (route diminta bergerbang padahal tidak perlu) bisa diterima;
+false negative (route kesehatan tanpa gerbang) tidak. Dicatat di docstring.
+
+tests/test_gate_guard.py (6 test) mengunci: app asli lolos guard, route baru tanpa gerbang DITOLAK,
+route bergerbang diterima, route tanpa tabel kesehatan tidak dipaksa, pengecualian wajib beralasan,
+dan route yang kehilangan Depends tertangkap.
+
+Cek: pytest -q -> 394 passed; ruff bersih.
+BATASAN GUARD (dijelaskan, bukan disembunyikan):
+  _touches_health_table mencocokkan nama tabel pada SUMBER fungsi endpoint saja.
+  Route yang mengambil query lewat helper di modul lain, atau menyusun nama tabel
+  saat runtime, TIDAK terlihat oleh guard ini. Guard = jaring pengaman untuk pola
+  umum (query ditulis inline di route), bukan static analyser. Dibuktikan lewat
+  probe: helper dan nama tabel dinamis lolos. Karena itu review tetap wajib.
+
+--- GUARD DIPERKUAT: false negative via helper ditutup ---
+Sebelumnya _touches_health_table hanya membaca source fungsi endpoint. Probe membuktikan route yang
+query-nya ditarik lewat helper TIDAK terdeteksi (ini yang saya catat sebagai batasan).
+Sekarang guard menelusuri graf pemanggilan di modul yang sama (AST + resolusi helper, termasuk
+helper yang ditangkap sebagai closure), dengan visited-set agar helper rekursif tidak membuat boot hang.
+
+BUG YANG DITEMUKAN SAAT MEMPERBAIKI (bukan tebakan):
+  inspect.getsource() pada handler NESTED (mis. route di dalam factory atau di dalam test)
+  mengembalikan source TERINDENTASI, sehingga ast.parse melempar IndentationError yang TERTELAN oleh
+  except SyntaxError. Akibatnya _called_names mengembalikan set() kosong dan penelusuran helper tidak
+  pernah jalan. Diperbaiki dengan textwrap.dedent() sebelum parse.
+  Artinya: guard versi pertama akan LOLOS VAKUM untuk setiap route yang didekorasi di dalam fungsi.
+  Ini juga menjelaskan kenapa 3 test helper sempat gagal padahal skrip terpisah menunjukkan guard bekerja.
+
+tests/test_gate_guard.py: 9 test (helper 1 hop, helper 2 hop, rekursif, route tanpa gerbang,
+route bergerbang, route non-kesehatan, pengecualian wajib beralasan, app asli, Depends dihapus).
+
+BATASAN YANG MASIH ADA (tetap perlu review): nama tabel yang disusun saat runtime, atau query yang
+dicapai lewat internal paket lain, tetap tidak terdeteksi.
+
+Cek: pytest -q -> 397 passed; ruff bersih.

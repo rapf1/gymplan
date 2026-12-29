@@ -24,10 +24,18 @@ class Correction:
     reason: str
     message: str
     new_kcal: int
+    deficit_active: bool = True
+    # deficit_active is informational only: SAFE-007's effect is already baked
+    # into new_kcal, and no caller branches on this flag.
 
 
 def _average(weighins: list[float]) -> float:
     return sum(weighins) / len(weighins)
+
+
+def bmi_of(weight_kg: float, height_cm: float) -> float:
+    """BMI in kg/m^2. One definition, used by the rule and by its tests."""
+    return weight_kg / ((height_cm / 100) ** 2)
 
 
 def rate_per_week(week1: list[float], week2: list[float]) -> float:
@@ -50,20 +58,35 @@ def evaluate_correction(
     sex: str,
     current_kcal: int,
     height_cm: float | None = None,
+    tdee_kcal: int | None = None,
 ) -> Correction:
     """Decide this fortnight's correction, in PRD F1 safety order."""
     weighins1 = week1.get("weighins", [])
     weighins2 = week2.get("weighins", [])
 
-    # SAFE-007 first: never push a deficit on someone already underweight.
+    # SAFE-007 first, and it stops the *deficit*, not merely the correction:
+    # zeroing a correction while leaving TDEE - 385 in place would keep making a
+    # user under BMI 18,5 lose weight, which is exactly the harm the rule
+    # prevents. The new target becomes maintenance energy.
     if height_cm is not None and weighins1 and weighins2:
         average_weight = _average(weighins1 + weighins2)
-        bmi = average_weight / ((height_cm / 100) ** 2)
+        bmi = bmi_of(average_weight, height_cm)
         if bmi < BMI_FLOOR:
+            # SAFE-007 is unconditional in the PRD: under 18,5 the deficit stops,
+            # whatever the goal. For a non-deficit goal there is nothing to stop,
+            # so the target is left as it is rather than being reduced.
+            if goal == "turun_lemak":
+                maintenance = tdee_kcal if tdee_kcal is not None else current_kcal
+                return Correction(
+                    0,
+                    "safe_007",
+                    "IMT di bawah 18,5: defisit dihentikan dan target kembali ke pemeliharaan.",
+                    maintenance,
+                )
             return Correction(
                 0,
                 "safe_007",
-                "IMT di bawah 18,5: defisit dihentikan dan target ditahan.",
+                "IMT di bawah 18,5: target defisit tidak diberikan.",
                 current_kcal,
             )
 

@@ -64,7 +64,11 @@ def test_ut_17_to_19_progression():
 def test_ut_20_to_22():
     assert [load_after_gap(40, 2.5, d) for d in (13, 14, 28)] == [40, 35.0, 30.0]
     assert (capacity(30, 90), capacity(60, 90), capacity(60, 180)) == (9, 23, 13)
+    # PRD UT-22 verbatim: 10 reps + RIR 1 is NOT computed (FR-111 caps effort
+    # at 10). The cap stays at 10 because PRD numbers win over code; the
+    # consequence for beginner prescriptions is recorded in progress.txt.
     assert e1rm(60, 10, 1) is None
+    assert e1rm(60, 8, 2) is not None
 
 
 def test_ut_23_beginner_plan():

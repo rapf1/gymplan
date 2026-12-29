@@ -11,9 +11,10 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
 from app.api.consents import CurrentUser, database_url
+from app.api.gates import health_data_gate
 from app.db.session import user_transaction
 from app.domain.age import age_on
 from app.domain.fiber import fiber_and_water
@@ -61,9 +62,17 @@ def _average_weight(conn, user_id: uuid.UUID, fallback: float) -> float:
 
 
 def _birth_date(conn, user_id: uuid.UUID) -> dt.date:
+    """The stored date of birth, refusing when the age check has not run.
+
+    After migration 0003 a ``users`` row can exist with a NULL birth date (the
+    consent creates it). Returning NULL here would blow up inside age_on as a
+    500, so the missing-birth-date case is reported as the gate failure it is.
+    """
     row = conn.execute("select birth_date from users where id = %s", (user_id,)).fetchone()
-    if row is None:
-        raise ApiError(404, NOT_FOUND, "Data usia belum diisi.", None)
+    if row is None or row[0] is None:
+        raise ApiError(
+            403, STATUS_BLOCKED, "Cek usia belum dilakukan. Selesaikan pendaftaran dulu.", None
+        )
     return row[0]
 
 
@@ -146,8 +155,29 @@ def _energy_formula(goal: str, bmi: float, weight: float) -> str:
     return "TDEE"
 
 
+def compute_tdee(conn, user_id: uuid.UUID) -> int:
+    """Maintenance energy (TDEE) from the stored profile, via the engine.
+
+    Shared by the nutrition endpoint and the correction rule so SAFE-007 uses
+    exactly the same maintenance figure the user's target was built from.
+    """
+    profile = _profile(conn, user_id)
+    if profile is None:
+        raise ApiError(404, NOT_FOUND, "Profil belum diisi.", None)
+    birth_date = _birth_date(conn, user_id)
+    weight = _average_weight(conn, user_id, float(profile[2]))
+    sex, height, _w, work, _goal, days = profile
+    age = age_on(birth_date, today_utc())
+    result = engine_target(sex, age, height, weight, work, len(days), _goal)
+    return int(round(result["tdee"] / 10) * 10)
+
+
 @router.get("/nutrition/target")
-def get_target(user_id: CurrentUser, request: Request) -> dict[str, object]:
+def get_target(
+    user_id: CurrentUser,
+    request: Request,
+    _gate: None = Depends(health_data_gate),  # noqa: B008
+) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
         screening = _latest_screening(conn, user_id)
         profile = _profile(conn, user_id)

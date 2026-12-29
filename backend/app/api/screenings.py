@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.api.consents import CurrentUser, database_url
 from app.api.consents import health_gate as health_gate_dep
+from app.api.gates import health_data_gate
 from app.db.session import user_transaction
 from app.domain.rescreening import clearance_is_active, expiry_for, today_utc
 from app.domain.screening import ANSWERS, QUESTIONS, evaluate, is_clearable
@@ -114,7 +115,11 @@ def create_screening(
 
 
 @router.get("/screenings/current")
-def current_screening(user_id: CurrentUser, request: Request) -> dict[str, object]:
+def current_screening(
+    user_id: CurrentUser,
+    request: Request,
+    _gate: None = Depends(health_data_gate),  # noqa: B008
+) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
         row = _latest(conn, user_id)
     if row is None:
@@ -124,7 +129,10 @@ def current_screening(user_id: CurrentUser, request: Request) -> dict[str, objec
 
 @router.post("/clearances", status_code=201)
 def create_clearance(
-    payload: ClearanceIn, user_id: CurrentUser, request: Request
+    payload: ClearanceIn,
+    user_id: CurrentUser,
+    request: Request,
+    _gate: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
         row = conn.execute(

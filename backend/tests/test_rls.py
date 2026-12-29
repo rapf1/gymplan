@@ -257,13 +257,24 @@ def test_migrations_recorded_in_order(fresh_db):
     with psycopg.connect(fresh_db.dsn, user="postgres") as conn:
         rows = [r[0] for r in conn.execute(
             "select version from schema_migrations order by version")]
-    assert rows == ["0001", "0002"]
+    # Order is what matters, not a hard-coded count: adding a migration must not
+    # break this test, but a migration recorded out of order must.
+    from pathlib import Path
+    expected = sorted(
+        p.name.split("_")[0] for p in Path(MIGRATIONS).glob("*.sql")
+        if not p.name.endswith(".rollback.sql")
+    )
+    assert rows == expected
 
 
 def test_migrate_is_idempotent(fresh_db):
     migrate.migrate(fresh_db.dsn, migrations_dir=MIGRATIONS)
     with psycopg.connect(fresh_db.dsn, user="postgres") as conn:
-        assert conn.execute("select count(*) from schema_migrations").fetchone()[0] == 2
+        applied = conn.execute("select count(*) from schema_migrations").fetchone()[0]
+    from pathlib import Path
+    migrations = [p for p in Path(MIGRATIONS).glob("*.sql")
+                  if not p.name.endswith(".rollback.sql")]
+    assert applied == len(migrations), "menjalankan migrate() dua kali tidak boleh menambah baris"
 
 
 def test_rule_versions_seeded(fresh_db):

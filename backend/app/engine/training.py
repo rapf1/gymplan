@@ -105,5 +105,17 @@ def load_after_gap(load, step, gap_days):  # FR-115
     return floor_step(load * (0.9 if gap_days < 28 else 0.8), step)
 
 
+E1RM_MAX_EFFORT = 10  # FR-111, exactly as PRD line 299: reps + RIR <= 10
+# The PRD caps the formula at reps + RIR <= 10 and labels the formula BELUM
+# TERVERIFIKASI. Raising the cap would have made beginner prescriptions usable,
+# but PRD numbers win over code (CLAUDE.md), so the cap stays at 10 and the
+# consequence is recorded as a known gap in progress.txt: with 8-12 reps at RIR
+# 2-3 almost no beginner set yields an e1RM, so the FR-112 e1RM-drop trigger and
+# the L3 research measurement have little data until the PRD is amended.
+
+
 def e1rm(load, reps, rir):  # FR-111, rumus belum terverifikasi
-    return None if reps + rir > 10 else load * (1 + (reps + rir) / 30)
+    """Estimated 1RM. Refuses effort beyond the PRD cap rather than extrapolating."""
+    if reps + rir > E1RM_MAX_EFFORT:
+        return None
+    return load * (1 + (reps + rir) / 30)

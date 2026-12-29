@@ -39,17 +39,23 @@ def clearance_is_active(cleared_on: dt.date, today: dt.date) -> bool:
 
 
 def needs_rescreening(
-    last_screened_on: dt.date, today: dt.date, *, new_symptom: bool
+    last_screened_on: dt.date,
+    today: dt.date,
+    *,
+    new_symptom: bool,
+    days_since_last_training: int | None = None,
 ) -> bool:
-    """SAFE-004: annual, after a >90 day gap, or whenever a symptom is reported.
+    """SAFE-004: annual, after a >90 day training gap, or on a reported symptom.
 
-    The annual rule fires once the screening is a full year old *plus a day*,
-    i.e. ``last + 1 year < today``; on the exact anniversary the screening is
-    still current, which is what the 90-day rule would wrongly override
-    otherwise (365 days > 90).
+    The 90-day clause is a **training** gap -- the time since the last session --
+    not the age of the screening. A user who took four months off must be
+    re-screened before loading resumes even if they were screened last week;
+    a user who trains continuously needs nothing new until the annual clause
+    fires. Treating them as one clock made the rule fire for everyone who had
+    been using the app for a season and never for the person it protects.
     """
     if new_symptom:
         return True
-    if add_years(last_screened_on, 1) < today:
+    if days_since_last_training is not None and days_since_last_training > RESCREEN_GAP_DAYS:
         return True
-    return (today - last_screened_on).days > RESCREEN_GAP_DAYS
+    return add_years(last_screened_on, 1) < today

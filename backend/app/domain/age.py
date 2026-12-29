@@ -22,5 +22,14 @@ def age_on(birth_date: dt.date, today: dt.date) -> int:
 
 
 def is_eligible(birth_date: dt.date, today: dt.date) -> bool:
-    """SAFE-001: in range or refused, with no third outcome."""
-    return MIN_AGE <= age_on(birth_date, today) <= MAX_AGE
+    """SAFE-001: in range or refused, with no third outcome.
+
+    ``<= MAX_AGE`` is the upper bound that a 61-year-old must fail. It is
+    written as its own comparison rather than folded into a single range so a
+    future edit cannot silently drop one side (a 61-year-old born in 1965 also
+    trips the lower bound, which is how the missing upper bound went unnoticed).
+    """
+    age = age_on(birth_date, today)
+    if age < MIN_AGE:
+        return False
+    return age <= MAX_AGE

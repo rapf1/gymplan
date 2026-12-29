@@ -61,22 +61,87 @@ def test_tc_011_rate_0_1_percent_yields_minus_100_via_api(fresh_db):
 
 
 def test_safe_007_bmi_under_18_5_stops_the_deficit():
-    """SAFE-007: BMI from the 7-day average under 18,5 stops the deficit."""
+    """SAFE-007: BMI from the 7-day average under 18,5 stops the deficit.
+
+    Stopping the correction is not enough: the deficit itself must go, so the
+    target returns to maintenance energy rather than TDEE minus the fat-loss
+    deficit. A user at BMI 18,0 who keeps losing is the harm SAFE-007 exists to
+    prevent, and the earlier implementation only zeroed the correction.
+    """
     from app.domain.correction import evaluate_correction
 
+    # BMI 18.0: 43.2 kg at 155 cm -> 43.2 / 1.55^2 = 17.98
     result = evaluate_correction(
         goal="turun_lemak",
-        week1={"weighins": [44.0, 44.0, 44.1]},
-        week2={"weighins": [43.9, 43.8, 43.8]},
+        week1={"weighins": [43.4, 43.2, 43.2]},
+        week2={"weighins": [43.2, 43.1, 43.1]},
         days_followed=14,
         cumulative=0,
         sex="wanita",
         current_kcal=1200,
         height_cm=155,
+        tdee_kcal=1700,
     )
-    assert result.correction_kcal == 0
     assert result.reason == "safe_007"
+    assert result.correction_kcal == 0
+    # The deficit is gone: the target is maintenance, not 1700-385=1315.
+    assert result.new_kcal == 1700
     assert "18,5" in result.message
+
+
+def test_safe_007_does_not_apply_to_a_maintenance_goal():
+    """SAFE-007 fires for any goal, but only a deficit goal has energy to restore.
+
+    PRD SAFE-007 is unconditional ("IMT di bawah 18,5 -> sistem menghentikan
+    defisit"). A bulking user at BMI < 18,5 has no deficit to stop, so the rule
+    reports safe_007 and leaves the target alone instead of cutting it.
+    """
+    from app.domain.correction import evaluate_correction
+
+    result = evaluate_correction(
+        goal="naik_otot",
+        week1={"weighins": [43.4, 43.2, 43.2]},
+        week2={"weighins": [43.3, 43.3, 43.4]},
+        days_followed=14,
+        cumulative=0,
+        sex="wanita",
+        current_kcal=1900,
+        height_cm=155,
+        tdee_kcal=1700,
+    )
+    assert result.reason == "safe_007"
+    assert result.new_kcal == 1900, "target surplus tidak boleh dipotong oleh SAFE-007"
+
+
+def test_safe_007_boundary_18_5_is_not_below():
+    """SAFE-007 says *below* 18,5, so exactly 18,5 keeps its deficit.
+
+    Birth weights are recorded to 1 decimal (PRD B), so an exact 18,5 is only
+    reachable at particular heights. 170 cm is one: 18.5 * 1.70^2 = 53.465 kg,
+    and body_metrics stores numeric(4,1), so 53.5 kg is 18.51 and 53.4 kg is
+    18.48 -- one step either side of the boundary. This pins the strictness of
+    the comparison using values the schema can actually hold.
+    """
+    from app.domain.correction import BMI_FLOOR, bmi_of, evaluate_correction
+
+    height = 170.0
+    assert bmi_of(53.5, height) > BMI_FLOOR
+    assert bmi_of(53.4, height) < BMI_FLOOR
+
+    common = dict(
+        goal="turun_lemak", days_followed=14, cumulative=0, sex="wanita",
+        current_kcal=1315, height_cm=height, tdee_kcal=1700,
+    )
+
+    above = evaluate_correction(
+        week1={"weighins": [53.5] * 3}, week2={"weighins": [53.5] * 3}, **common
+    )
+    assert above.reason != "safe_007", "IMT 18,51 tidak boleh memicu SAFE-007"
+
+    below = evaluate_correction(
+        week1={"weighins": [53.4] * 3}, week2={"weighins": [53.4] * 3}, **common
+    )
+    assert below.reason == "safe_007", "IMT 18,48 harus menghentikan defisit"
 
 
 def test_safe_008_adds_200_even_when_cumulative_would_exceed_300():

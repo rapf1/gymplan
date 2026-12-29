@@ -218,6 +218,54 @@ def test_withdrawn_consent_closes_the_gate(fresh_db):
     assert blocked.status_code == 403, blocked.text
 
 
+def test_withdrawal_survives_a_later_regrant(fresh_db):
+    """A withdrawn purpose must not be reopened by an older active row.
+
+    The gate must consider the *latest* row per purpose. Granting
+    cross_border, withdrawing it, granting service, then granting and
+    withdrawing cross_border again must leave the gate shut, because the
+    current state of cross_border is withdrawn.
+    """
+    user_id = uuid.uuid4()
+    dsn = fresh_db.dsn
+    _create_user(dsn, user_id)
+    client = _client(dsn)
+    auth = {"Authorization": f"Bearer {_token(user_id)}"}
+
+    import psycopg
+
+    def grant(purpose, doc="v1"):
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute(
+                "insert into consents (id, user_id, purpose, doc_version, granted_at) "
+                "values (gen_random_uuid(), %s, %s, %s, now())",
+                (user_id, purpose, doc),
+            )
+
+    def withdraw(purpose):
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute(
+                "update consents set withdrawn_at = now() "
+                "where user_id = %s and purpose = %s and withdrawn_at is null",
+                (user_id, purpose),
+            )
+
+    # Cycle 1: cross_border granted then withdrawn.
+    grant("cross_border")
+    withdraw("cross_border")
+    # Service is granted and stays.
+    grant("service")
+    # Cycle 2: cross_border granted again, then withdrawn again.
+    grant("cross_border")
+    withdraw("cross_border")
+
+    blocked = client.post("/v1/_screening_probe", json={}, headers=auth)
+    assert blocked.status_code == 403, (
+        "gerbang terbuka padahal cross_border sudah dicabut dua kali: "
+        f"{blocked.text}"
+    )
+
+
 def test_identity_comes_from_token_not_body(fresh_db):
     """NFR-014: a user_id in the request body must never decide the owner."""
     dsn = fresh_db.dsn

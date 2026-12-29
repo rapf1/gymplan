@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
 from app.api.consents import CurrentUser, database_url
+from app.api.gates import health_data_gate
 from app.api.profile_models import ProfileIn, as_output
 from app.db.session import user_transaction
 from app.errors import NOT_FOUND, ApiError
@@ -42,7 +43,10 @@ def _serialise(row, injuries: list[dict]) -> dict[str, object]:
 
 @router.put("/profile")
 def put_profile(
-    payload: ProfileIn, user_id: CurrentUser, request: Request
+    payload: ProfileIn,
+    user_id: CurrentUser,
+    request: Request,
+    _gate: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
     """API-05: full replace, including the injury list."""
     with user_transaction(database_url(request), user_id) as conn:
@@ -93,7 +97,11 @@ def put_profile(
 
 
 @router.get("/profile")
-def get_profile(user_id: CurrentUser, request: Request) -> dict[str, object]:
+def get_profile(
+    user_id: CurrentUser,
+    request: Request,
+    _gate: None = Depends(health_data_gate),  # noqa: B008
+) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
         row, injuries = _read(conn, user_id)
     if row is None:

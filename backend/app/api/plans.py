@@ -18,6 +18,7 @@ import uuid
 from fastapi import APIRouter, Depends, Request
 
 from app.api.consents import CurrentUser, database_url
+from app.api.gates import health_data_gate
 from app.api.screenings import plan_gate
 from app.db.session import user_transaction
 from app.engine import RULE_VERSION
@@ -76,6 +77,7 @@ def create_plan(
     user_id: CurrentUser,
     request: Request,
     _gate: None = Depends(plan_gate),  # noqa: B008
+    _health: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
         profile = conn.execute(

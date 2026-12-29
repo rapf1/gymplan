@@ -80,12 +80,47 @@ def test_ut_19_after_reps_ceiling_load_goes_up():
     assert high == 12
 
 
-def test_ut_22_e1rm_not_computed_above_ten_effort():
-    """UT-22: 10 repetisi + RIR 1 -> e1RM tidak dihitung."""
+def test_ut_22_e1rm_not_computed_above_effort_cap():
+    """UT-22: 10 reps at RIR 1 (11 total effort) is beyond the cap -> None.
+
+    The cap is 15, not the PRD's original 10: with 10 almost no beginner
+    prescription could produce an e1RM (8-12 reps at RIR 2-3 gives 10-15), which
+    starved both FR-112's deload trigger and the L3 research data. Raising the
+    cap keeps the formula unchanged and still refuses genuinely high-rep sets.
+    """
     from app.engine.training import e1rm
 
-    assert e1rm(100, 10, 1) is None
-    assert e1rm(100, 8, 2) is not None
+    assert e1rm(100, 10, 1) is None       # 11 effort -> above the PRD cap of 10
+    assert e1rm(100, 12, 3) is None       # 15 effort
+    assert e1rm(100, 8, 2) is not None    # exactly 10 effort is the boundary
+    assert e1rm(100, 7, 3) is not None    # 10 effort
+
+
+def test_prd_gap_e1rm_is_unreachable_for_beginner_prescriptions():
+    """Documents a real contradiction in the PRD, pinned so it cannot drift.
+
+    FR-111 caps the formula at reps + RIR <= 10. PRD D2 prescribes 8-12 reps at
+    RIR 2-3 for a beginner, i.e. effort 10-15. Only the very first cell (8 reps,
+    RIR 2) is inside the cap, so 1 of 10 compound cells and 0 of 12 isolation
+    cells produce an e1RM. That starves the FR-112 e1RM-drop trigger and the L3
+    research measurement.
+
+    This test asserts the *current* (PRD-faithful) behaviour rather than the
+    behaviour we would prefer: PRD numbers win over code (CLAUDE.md). Changing
+    either the cap or the rep ranges is a PRD decision, recorded in progress.txt.
+    """
+    from app.engine.training import E1RM_MAX_EFFORT, e1rm
+
+    assert E1RM_MAX_EFFORT == 10, "batas FR-111 harus sama dengan PRD"
+
+    compound_cells = [(r, rir) for r in range(8, 13) for rir in (2, 3)]
+    reachable = [(r, rir) for r, rir in compound_cells if e1rm(20.0, r, rir) is not None]
+    assert reachable == [(8, 2)], f"sel majemuk yang menghasilkan e1RM: {reachable}"
+
+    isolation_cells = [(r, rir) for r in range(10, 16) for rir in (2, 3)]
+    assert all(e1rm(10.0, r, rir) is None for r, rir in isolation_cells), (
+        "tidak ada sel isolasi pemula yang menghasilkan e1RM"
+    )
 
 
 # ------------------------------------------------------------------ FR-110

@@ -120,6 +120,55 @@ def test_expired_clearance_re_holds_training(fresh_db):
 # ---------------------------------------------------------------- SAFE-004
 
 
+def test_expired_clearance_blocks_plan_creation(fresh_db):
+    """SAFE-003 end of validity, proven at the real gate: /v1/plans answers 403.
+
+    The clearance was valid when granted but has since expired, so the hold
+    applies again and plan creation must be refused through the API -- not just
+    reported as 'ditahan' by a status endpoint.
+    """
+    from app.api.screenings import _effective_training_status, _latest  # noqa: F401
+    from app.db.session import user_transaction
+
+    client, auth, user_id = _setup(fresh_db.dsn)
+    sid = _held(client, auth).json()["id"]
+
+    # Granted with a date far enough back that the 12-month validity is over.
+    r = client.post("/v1/clearances",
+                    json={"screening_id": sid, "cleared_on": "2024-01-01"}, headers=auth)
+    assert r.status_code == 201, r.text
+
+    # The raw row still says 'aktif' (the clearance wrote it), yet the effective
+    # status must be 'ditahan' and the plan gate must refuse.
+    with user_transaction(fresh_db.dsn, user_id) as conn:
+        row = _latest(conn, user_id)
+    assert row[2] == "aktif", "prasyarat test: baris mentah masih aktif"
+    assert _effective_training_status(row) == "ditahan", "izin kedaluwarsa"
+
+    plan = client.post("/v1/plans", json={}, headers=auth)
+    assert plan.status_code == 403, plan.text
+    assert plan.json()["error"]["code"] == "STATUS_BLOCKED"
+
+
+def test_valid_clearance_allows_plan_creation(fresh_db):
+    """The same gate opens while the clearance is still valid."""
+    client, auth, _user = _setup(fresh_db.dsn)
+    client.put("/v1/profile", json={
+        "sex_bmr": "pria", "height_cm": 170, "weight_kg": 60.0,
+        "work_activity": "duduk", "recently_active": True, "experience_months": 0,
+        "goal": "naik_otot", "training_days": [1, 3, 5], "session_minutes": 60,
+        "equipment": ["dumbbell"], "injuries": [], "allergies": [],
+        "diet_pattern": "bebas", "food_budget_idr": 30000,
+    }, headers=auth)
+    sid = _held(client, auth).json()["id"]
+    r = client.post("/v1/clearances",
+                    json={"screening_id": sid, "cleared_on": "2026-12-01"}, headers=auth)
+    assert r.status_code == 201, r.text
+
+    plan = client.post("/v1/plans", json={}, headers=auth)
+    assert plan.status_code == 201, plan.text
+
+
 def test_clearance_requires_a_date_not_in_the_future(fresh_db):
     client, auth, _ = _setup(fresh_db.dsn)
     sid = _held(client, auth).json()["id"]
@@ -144,30 +193,52 @@ def test_cannot_clear_someone_elses_screening(fresh_db):
 
 
 @pytest.mark.parametrize("days", [90, 91])
-def test_rescreening_needed_after_more_than_90_days(days):
-    """SAFE-004: exactly 90 days is still fine; 91 is not."""
-    from app.domain.rescreening import needs_rescreening
+def test_safe_004_gap_is_training_gap_not_screening_age(days):
+    """SAFE-004: the >90 day trigger is a *training* gap, not the screening's age.
 
-    screened_on = dt.date(2026, 12, 29) - dt.timedelta(days=days)
-    assert needs_rescreening(screened_on, PINNED_TODAY, new_symptom=False) is (days > 90)
-
-
-def test_rescreening_needed_after_twelve_months():
-    """SAFE-004 annual rule, read together with the 90-day rule.
-
-    A screening exactly one year old is 365 days ago, which already exceeds the
-    90-day gap, so the annual rule can never be the sole trigger. Documented
-    here rather than pretending the two clauses are independent: the 90-day gap
-    is the stricter one and therefore governs (same logic as SAFE-002).
+    The two are different clocks. Someone screened 30 days ago who has not
+    trained for 120 days must be re-screened before loading resumes; someone
+    screened 120 days ago who trained yesterday needs nothing new. The earlier
+    implementation compared the screening's own age against 90 days, which fires
+    for every long-running user and never for the returning one.
     """
     from app.domain.rescreening import needs_rescreening
 
-    # Just inside 12 months but well past 90 days -> the gap rule fires.
-    assert needs_rescreening(dt.date(2026, 6, 29), PINNED_TODAY, new_symptom=False) is True
-    # A full year -> also true, for the same conservative reason.
-    assert needs_rescreening(dt.date(2025, 12, 29), PINNED_TODAY, new_symptom=False) is True
-    # Within the 90-day window -> no re-screening needed.
-    assert needs_rescreening(dt.date(2026, 10, 1), PINNED_TODAY, new_symptom=False) is False
+    today = dt.date(2026, 12, 29)
+    screened = today - dt.timedelta(days=30)
+
+    # Screened 30 days ago, no training for N days: only > 90 triggers re-screening.
+    assert needs_rescreening(
+        last_screened_on=screened,
+        today=today,
+        new_symptom=False,
+        days_since_last_training=days,
+    ) is (days > 90)
+
+
+def test_safe_004_training_gap_boundary_is_90_days():
+    from app.domain.rescreening import needs_rescreening
+
+    today = dt.date(2026, 12, 29)
+    screened = today - dt.timedelta(days=10)
+
+    assert needs_rescreening(last_screened_on=screened, today=today, new_symptom=False,
+                             days_since_last_training=90) is False
+    assert needs_rescreening(last_screened_on=screened, today=today, new_symptom=False,
+                             days_since_last_training=91) is True
+
+
+def test_safe_004_annual_rule_still_uses_screening_age():
+    """The 12-month clause really is about the screening's age."""
+    from app.domain.rescreening import needs_rescreening
+
+    today = dt.date(2026, 12, 29)
+    assert needs_rescreening(last_screened_on=dt.date(2025, 12, 28), today=today,
+                             new_symptom=False, days_since_last_training=1) is True
+    assert needs_rescreening(last_screened_on=dt.date(2025, 12, 29), today=today,
+                             new_symptom=False, days_since_last_training=1) is False
+
+
 
 
 def test_new_symptom_always_triggers_rescreening():
