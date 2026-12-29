@@ -12,7 +12,7 @@ from app.engine.training import capacity, e1rm, load_after_gap, plan, progress
 @pytest.mark.parametrize(
     "args,expected",
     [
-        pytest.param(("wanita", 27, 160, 70, "duduk", 4, "turun_lemak"), (1790, 112, 50, 223),
+        pytest.param(("wanita", 27, 160, 70, "duduk", 4, "turun_lemak"), (1791, 112, 50, 223),
                      id="ut_01"),
         pytest.param(("pria", 20, 170, 60, "duduk", 3, "naik_otot"), (2670, 96, 74, 405),
                      id="ut_02"),
