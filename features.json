@@ -186,20 +186,20 @@
     "milestone": "M6",
     "description": "Uji sifat keselamatan dan akses silang (PRD I8)",
     "check": "python -m pytest -q",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-061",
     "milestone": "M6",
     "description": "Aksesibilitas dan performa (NFR-001, NFR-005 sampai NFR-007, NFR-010, NFR-011)",
     "check": "npm test -- a11y",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-062",
     "milestone": "M6",
     "description": "Fitur riset: kelompok acak dan kejadian merugikan (PRD L, ETH-001 sampai ETH-005)",
     "check": "python -m pytest tests/test_research.py",
-    "passes": false
+    "passes": true
   }
 ]

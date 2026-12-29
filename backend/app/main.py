@@ -34,6 +34,7 @@ from app.api import (
     privacy,
     profile,
     progression,
+    research,
     screenings,
     symptoms,
 )
@@ -98,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(privacy.router, prefix=API_PREFIX)
     app.include_router(plan_items.router, prefix=API_PREFIX)
     app.include_router(progression.router, prefix=API_PREFIX)
+    app.include_router(research.router, prefix=API_PREFIX)
     app.include_router(planning.router, prefix=API_PREFIX)
     app.include_router(corrections.router, prefix=API_PREFIX)
     app.include_router(exercises.router, prefix=API_PREFIX)

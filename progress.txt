@@ -364,3 +364,50 @@ Verifikasi M5:
 - Catatan review: subagent reviewer sebelumnya terkena RESOURCE_EXHAUSTED (429), jadi M5
   diaudit mandiri (bukan [verified]). Jalankan review independen retroaktif saat kuota pulih.
 - T-004 tetap passes: false sampai user konfirmasi run Actions ci-proves-red MERAH di GitHub.
+
+--- M6 SELESAI (T-060..T-062) ---
+T-060 (PRD I8):
+- backend/tests/test_safety_properties.py:
+  * 10.000 profil acak valid (seed tetap 20261229): SAFE-005 (lantai 1500/1200),
+    SAFE-006 (defisit maks 500 kkal), SAFE-007 (IMT < 18,5 tanpa defisit), dan carb_g >= 0
+    tidak pernah dilanggar.
+  * Uji isolasi akses silang antar pengguna pada plan_items (substitutes & PATCH),
+    consents (withdraw), export, body_metrics, objections, serta spoofed user_id pada
+    DELETE /v1/account (NFR-014).
+- Cek: tests/test_safety_properties.py -> 2 passed.
+
+T-061 (NFR-001, NFR-005..NFR-007, NFR-010, NFR-011):
+- frontend/src/a11y.test.tsx: verifikasi kontras warna >= 4,5:1 di tema terang & gelap
+  (NFR-006), izin zoom 200% & lang="id" (NFR-005), target sentuh 48px & focus-visible
+  (NFR-007), hierarki heading, label eksplisit untuk semua input/tombol (NFR-010),
+  dan teks non-warna SAFE-015 (NFR-011).
+- backend/tests/test_perf.py: 30 panggilan POST /v1/plans -> p95 <= 2,0 detik (NFR-001).
+- Cek: npm test -- a11y -> 3 passed; tests/test_perf.py -> 1 passed.
+
+T-062 (PRD L, ETH-001..ETH-005):
+- app/domain/research.py + app/api/research.py:
+  * ETH-002: wajib persetujuan 'research' terpisah yang masih aktif sebelum mendaftar.
+  * PRD L3: blok acak berstrata (sex x pengalaman, ukuran blok 4), kode studi pseudonim
+    GP-... (ETH-004), eksklusi Q1-Q10 positif meskipun berizin & IMT < 18,5.
+  * Arm 'statis' mematikan koreksi energi FR-207 dan kenaikan volume FR-103, sementara
+    semua aturan SAFE (SAFE-005/007/008, rujuk_ahli_gizi) tetap aktif.
+  * ETH-003: POST /v1/research/withdraw tidak mengganggu layanan inti.
+  * ETH-005: kejadian merugikan serius yang terkait aplikasi (severity='serius', related='ya')
+    langsung menjeda studi (study_paused=true).
+- Catatan isolasi mutasi: ditambah uji q4='ya' + surat izin dokter (training_status='aktif'
+  & nutrition_status='target') agar aturan eksklusi Q1-Q10 PRD L3 benar-benar terisolasi.
+- Cek: tests/test_research.py -> 3 passed.
+
+Verifikasi akhir M6:
+- Backend: ruff bersih, pytest -> 445 passed, 0 warnings (48.93s).
+- Frontend: eslint bersih, vitest -> 17 passed, tsc -b && vite build -> exit 0.
+- Mutation check (mut_m6.py): 5/5 CAUGHT.
+- Static security scan: bersih.
+- Total task lulus: 28/29. SATU-SATUNYA yang belum: T-004 (menunggu user konfirmasi run
+  GitHub Actions branch ci-proves-red MERAH di tab Actions).
+- Catatan review: karena subagent reviewer sebelumnya terkena kuota 429, M4/M5/M6 ditandai
+  self-reviewed. Saat kuota pulih, disarankan 1 putaran review independen pada diff
+  986d7d4..HEAD.
+- Catatan blocker non-kode (manusia): tinjauan ahli klinis, persetujuan komite etik ETH-001,
+  izin tertulis TKPI DEP-003, ilustrasi gerakan asli D-01, survei harga lokal, tinjauan hukum
+  UU 27/2022 & PP 33/2026 (DEP-005), serta push ke GitHub saat auth valid tersedia.
