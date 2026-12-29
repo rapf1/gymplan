@@ -33,3 +33,12 @@ python -m pytest tests/test_rls.py
 Test membuat cluster PostgreSQL sementara milik user lewat `initdb`
 (tidak menyentuh cluster sistem), lalu mematikannya dan menghapus direktori
 datanya di blok `finally` walaupun ada test yang gagal.
+
+## Penghapusan akun & pemulihan cadangan (`PDP-005`–`PDP-007`)
+
+- Data aktif dihapus segera lewat `DELETE /v1/account` (target SLA ≤ 24 jam, `PDP-005`).
+- Cadangan basis data harus kedaluwarsa dalam 7 hari (`PDP-006`).
+- Sebelum membuka kembali aplikasi setelah *restore* cadangan (`PDP-007`), jalankan
+  `app.domain.privacy.replay_deletions(conn)` menggunakan peran admin/service agar semua ID pada
+  `deleted_account_tombstones` dihapus ulang. Tabel tersebut hanya menyimpan `user_id` dan
+  `deleted_at` (tanpa data kesehatan) serta dikunci dari `app_user` dan `reviewer`.

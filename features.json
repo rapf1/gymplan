@@ -165,21 +165,21 @@
     "milestone": "M5",
     "description": "Layar Kenapa segini (FR-012)",
     "check": "npm test -- explain",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-051",
     "milestone": "M5",
     "description": "Hapus akun (FR-013, PDP-005 sampai PDP-007)",
     "check": "python -m pytest tests/test_delete.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-052",
     "milestone": "M5",
     "description": "Ekspor data dan keberatan (FR-014, PDP-013, PDP-014)",
     "check": "python -m pytest tests/test_export.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-060",

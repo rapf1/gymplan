@@ -255,4 +255,59 @@ body {
 .figure {
   font-size: var(--text-figure);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* FR-012 explain cards — non-color labels + tabular numerals (web-design-guidelines). */
+.explain-card {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.explain-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.explain-card__title {
+  font-weight: 600;
+}
+
+.explain-card__value {
+  font-size: var(--text-figure);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.explain-card__formula {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.explain-card__meta,
+.explain-card__limit {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  color: var(--color-accent);
+  font-weight: 600;
+  font-size: 12px;
 }

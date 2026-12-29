@@ -108,9 +108,13 @@ def test_exemptions_are_explicit_and_justified():
     """Every exemption carries a reason, so they cannot be added silently."""
     for key, reason in GATE_EXEMPT.items():
         assert reason and len(reason) > 10, f"{key} tanpa alasan yang jelas"
-    # The three exemptions are the gate-creating routes themselves.
+    # Exemptions are the gate-creating routes plus UU PDP statutory rights.
     assert set(GATE_EXEMPT) == {
-        "POST /v1/consents", "GET /v1/consents", "POST /v1/age-check",
+        "POST /v1/consents",
+        "GET /v1/consents",
+        "POST /v1/age-check",
+        "DELETE /v1/account",
+        "GET /v1/export",
     }
 
 

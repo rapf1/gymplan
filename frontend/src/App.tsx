@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ExplainPanel } from './components/Explain/ExplainPanel'
 import { OfflineSetLogger } from './components/OfflineLog/OfflineSetLogger'
 import { SymptomsPanel, type InjuryArea } from './components/Symptoms/SymptomsPanel'
 
@@ -86,10 +87,7 @@ export default function App() {
         onStopExercise={handleStopExercise}
       />
 
-      {/* Single control so the 48px touch target (NFR-007) is exercised in tests. */}
-      <button type="button" className="button button--primary" disabled>
-        Kenapa segini?
-      </button>
+      <ExplainPanel />
     </main>
   )
 }

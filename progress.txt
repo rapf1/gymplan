@@ -324,3 +324,43 @@ Verifikasi M4:
 - Debt minor tercatat: POST /v1/menus menyimpan nutrition_targets dengan correction_kcal = 0 (belum membaca
   koreksi 2 mingguan yang tersimpan).
 - T-004 tetap passes: false sampai user konfirmasi run Actions ci-proves-red MERAH di GitHub.
+
+--- M5 SELESAI (T-050..T-052) ---
+Skill Hermes dipakai: web-design-guidelines, humanizer, frontend-ui-engineering,
+security-and-hardening, supabase-postgres-best-practices, test-driven-development.
+
+T-050 (FR-012, TC-012):
+- frontend/src/components/Explain/ExplainPanel.tsx + ExplainPanel.test.tsx:
+  menampilkan rumus, nilai (`tabular-nums`), label bukti non-warna, sumber, dan batasan
+  dari GET /v1/nutrition/target tanpa kotak chat; status blocked/loading/error/empty aman
+  (SAFE-014 tanpa angka saat 403), bahasa Indonesia lugas, dipasang menggantikan tombol
+  placeholder di App.tsx.
+- Cek: npm test -- explain -> 2 passed; total frontend 14 passed, eslint bersih, build exit 0.
+
+T-051 (FR-013, PDP-005..007, API-18, TC-013):
+- Migrasi 0006_m5_privacy_tables.sql (+ rollback): tabel deleted_account_tombstones
+  (ID + waktu saja, tanpa data kesehatan, RLS forced, dicabut dari app_user & reviewer),
+  fungsi SECURITY DEFINER is_account_deleted() & record_account_deletion() (search_path
+  dikunci & memverifikasi app_current_user()), serta tabel objections ber-RLS (untuk T-052).
+- DELETE /v1/account: wajib confirm=true, mencatat tombstone, menghapus users (cascade semua
+  tabel anak), mengembalikan HTTP 202. Dikecualikan dari health_data_gate (hak UU PDP).
+- app/auth/deps.py: menolak JWT yang belum kedaluwarsa milik akun terhapus dengan 401.
+- app/domain/privacy.py::replay_deletions(): hapus ulang ID tombstone pasca restore cadangan
+  (didokumentasikan di backend/db/migrations/README.md).
+- Cek: tests/test_delete.py -> 3 passed.
+
+T-052 (FR-014, PDP-013, PDP-014, API-19, TC-014):
+- GET /v1/export: JSON milik pemilik token saja (RLS), tanpa PDF; tetap bisa diakses setelah
+  pencabutan persetujuan (dikecualikan dari health_data_gate dengan alasan eksplisit).
+- POST /v1/consents/{id}/withdraw: idempoten, membatasi user_id = pemilik.
+- POST/GET /v1/objections: mencatat & menampilkan keberatan pemrosesan otomatis milik sendiri.
+- Cek: tests/test_export.py -> 2 passed.
+
+Verifikasi M5:
+- Backend: ruff bersih, pytest -> 439 passed, 0 warnings.
+- Frontend: eslint bersih, vitest -> 14 passed, tsc -b && vite build -> exit 0.
+- Mutation check (mut_m5.py): 5/5 CAUGHT.
+- Static security scan: bersih.
+- Catatan review: subagent reviewer sebelumnya terkena RESOURCE_EXHAUSTED (429), jadi M5
+  diaudit mandiri (bukan [verified]). Jalankan review independen retroaktif saat kuota pulih.
+- T-004 tetap passes: false sampai user konfirmasi run Actions ci-proves-red MERAH di GitHub.

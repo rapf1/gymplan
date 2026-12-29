@@ -103,6 +103,14 @@ GATE_EXEMPT = {
     # The age check is the thing that creates users.birth_date; requiring the
     # age gate on it would be circular.
     "POST /v1/age-check": "cek usia adalah gerbangnya sendiri",
+    # Statutory erasure right (UU PDP / FR-013): must stay reachable even
+    # after consent withdrawal or without an active age check.
+    "DELETE /v1/account": (
+        "hak hapus akun UU PDP (FR-013) tetap harus bisa dijalankan tanpa konsen aktif"
+    ),
+    # Statutory access/portability right (UU PDP / FR-014): RLS restricts every
+    # table to the verified JWT owner even when consent has been withdrawn.
+    "GET /v1/export": "hak ekspor data UU PDP (FR-014) dibatasi RLS ke pemilik token",
 }
 
 GATE_NAMES = frozenset({"health_data_gate", "health_gate", "age_gate"})

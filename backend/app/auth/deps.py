@@ -9,6 +9,7 @@ from fastapi import Request
 
 from app.auth.tokens import InvalidToken, verify_token
 from app.config import Settings
+from app.db.session import user_transaction
 from app.errors import UNAUTHENTICATED, ApiError
 
 
@@ -21,7 +22,7 @@ def current_user_id(request: Request) -> uuid.UUID:
     """
     settings: Settings = request.app.state.settings
     try:
-        return verify_token(
+        user_id = verify_token(
             request.headers.get("Authorization"),
             keys=settings.auth_keys,
             algorithms=settings.auth_algorithms,
@@ -32,3 +33,12 @@ def current_user_id(request: Request) -> uuid.UUID:
     except InvalidToken as exc:
         # The reason stays server-side; the client gets a uniform 401.
         raise ApiError(401, UNAUTHENTICATED, "Sesi tidak valid. Masuk ulang.", None) from exc
+
+    # TC-013 / FR-013: reject still-unexpired JWTs of deleted accounts immediately.
+    if settings.database_url:
+        with user_transaction(settings.database_url, user_id) as conn:
+            deleted = conn.execute("select is_account_deleted(%s)", (user_id,)).fetchone()[0]
+        if deleted:
+            raise ApiError(401, UNAUTHENTICATED, "Akun sudah dihapus. Masuk ulang.", None)
+
+    return user_id

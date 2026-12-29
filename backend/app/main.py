@@ -31,6 +31,7 @@ from app.api import (
     plan_items,
     planning,
     plans,
+    privacy,
     profile,
     progression,
     screenings,
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profile.router, prefix=API_PREFIX)
     app.include_router(nutrition.router, prefix=API_PREFIX)
     app.include_router(plans.router, prefix=API_PREFIX)
+    app.include_router(privacy.router, prefix=API_PREFIX)
     app.include_router(plan_items.router, prefix=API_PREFIX)
     app.include_router(progression.router, prefix=API_PREFIX)
     app.include_router(planning.router, prefix=API_PREFIX)
