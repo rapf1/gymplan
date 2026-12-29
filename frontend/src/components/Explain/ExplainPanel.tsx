@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiRequest } from '../../lib/api'
 
 export interface ExplainEntry {
   item: string
@@ -52,42 +53,26 @@ export function ExplainPanel({ apiBase = '/v1', getAuthToken }: ExplainPanelProp
     setBlockedMessage(null)
     setErrorMessage(null)
 
-    const headers: Record<string, string> = {}
-    const token = getAuthToken?.()
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-
-    try {
-      const res = await fetch(`${apiBase}/nutrition/target`, { headers })
+    const res = await apiRequest<TargetPayload>('/nutrition/target', {
+      apiBase,
+      getAuthToken,
+    })
+    setLoading(false)
+    if (!res.ok) {
+      setData(null)
       if (res.status === 403) {
-        let message: string | undefined
-        try {
-          const body = (await res.json()) as { error?: { message?: string } }
-          message = body.error?.message
-        } catch {
-          message = undefined
-        }
-        setData(null)
         setBlockedMessage(
-          message ||
+          res.error.message ||
             'Target gizi belum bisa ditampilkan untuk status Anda saat ini.',
         )
-        return
-      }
-      if (!res.ok) {
-        setData(null)
+      } else if (res.status === 0) {
+        setErrorMessage('Tidak ada koneksi internet. Coba buka kembali saat tersambung.')
+      } else {
         setErrorMessage('Penjelasan target belum bisa dimuat. Periksa koneksi lalu coba lagi.')
-        return
       }
-      const payload = (await res.json()) as TargetPayload
-      setData(payload)
-    } catch {
-      setData(null)
-      setErrorMessage('Tidak ada koneksi internet. Coba buka kembali saat tersambung.')
-    } finally {
-      setLoading(false)
+      return
     }
+    setData(res.data)
   }
 
   return (

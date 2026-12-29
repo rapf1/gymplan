@@ -262,8 +262,9 @@ Tambahan migrasi pasca-I3:
 - `0006`: tabel `deleted_account_tombstones` (ID saja, tanpa data kesehatan, `PDP-007`) dengan fungsi `SECURITY DEFINER` serta tabel `objections` ber-RLS (`PDP-014`).
 - `0007`: tabel `symptom_reports` ber-RLS untuk idempotensi `POST /v1/symptoms` berbasis `(user_id, client_id)` (ikut diekspor oleh `GET /v1/export`).
 - `0008`: memperketat `is_account_deleted()` agar hanya bisa memeriksa `app_current_user()` (menutup *existence oracle*), serta tabel `research_stratum_counters` terkunci + fungsi `next_research_position()` untuk blok acak berstrata 1:1 atomik (`PRD L3`).
+- `0009`: tabel `rate_limit_buckets` terkunci + fungsi `SECURITY DEFINER check_rate_limit()` untuk store rate limit bersama berbasis PostgreSQL (`PostgresRateLimitStore`, `NFR-016`) tanpa ketergantungan Redis eksternal.
 
-Rate limit (`NFR-016`): `backend/app/rate_limit.py` menyediakan antarmuka `RateLimitStore` dan implementasi default `InMemoryRateLimitStore` (*thread-safe*, 60 req/menit/pengguna). Untuk deployment multi-instance produksi, injeksikan store bersama (misalnya Redis) via `create_app(..., rate_limit_store=...)`.
+Rate limit (`NFR-016`): `backend/app/rate_limit.py` menyediakan antarmuka `RateLimitStore`, implementasi default `InMemoryRateLimitStore` (*thread-safe*, single-instance), dan `PostgresRateLimitStore` (shared multi-instance tanpa Redis). Injeksikan via `create_app(..., rate_limit_store=...)`.
 
 Endpoint operasional tambahan di luar tabel `I4` (`API-01`–`API-21`):
 - `GET /v1/consents`, `POST /v1/consents/{id}/withdraw` (`PDP-013`)

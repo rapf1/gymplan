@@ -55,6 +55,29 @@ class InMemoryRateLimitStore:
             return True
 
 
+class PostgresRateLimitStore:
+    """Shared PostgreSQL-backed rate limit store for multi-instance NFR-016.
+
+    Uses the ``check_rate_limit()`` SECURITY DEFINER function from migration
+    0009 so multiple API workers share one atomic counter without Redis.
+    """
+
+    def __init__(self, database_url: str) -> None:
+        self._database_url = database_url
+
+    def allow(self, key: str, *, limit: int, window_seconds: float, now: float) -> bool:
+        del now  # PostgreSQL ``now()`` is the shared authoritative clock.
+        import psycopg
+
+        with psycopg.connect(self._database_url, autocommit=True) as conn:
+            conn.execute("set role app_user")
+            row = conn.execute(
+                "select check_rate_limit(%s, %s, %s)",
+                (key, int(limit), max(1, int(window_seconds))),
+            ).fetchone()
+            return bool(row and row[0])
+
+
 def _rate_limit_key(request: Request, settings: Settings) -> str:
     """Key by verified JWT ``sub`` when valid, otherwise fall back to client IP.
 

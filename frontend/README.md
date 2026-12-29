@@ -2,10 +2,10 @@
 
 PWA perencana latihan beban dan makan. Sudah berisi:
 - Navigasi bawah 5 tab (`Hari Ini`, `Rencana`, `Makan`, `Progres`, `Profil`) sesuai `PRD K1`.
-- 3 panel fitur M3/M5 (`SymptomsPanel`, `OfflineSetLogger`, `ExplainPanel`).
-- `src/lib/offlineStore.ts` (IndexedDB `gymplan-db` dengan fallback `localStorage`, `PRD I1`).
-- `src/lib/api.ts` (API client timeout 10 detik `PRD K3` & envelope error `PRD I7`).
-- Uji aksesibilitas token/CSS (`a11y.test.tsx`) + audit Chromium Playwright (360px/320px/zoom 200% tanpa overflow, tombol ≥48px, kontras light/dark >16:1).
+- Alur interaktif `SCR-01`–`SCR-06` (`OnboardingFlow`), `SCR-07`–`SCR-08` (`OfflineSetLogger`, `SymptomsPanel`), `SCR-09`–`SCR-10` (`PlanPanel`), `SCR-11` (`MealPanel`), `SCR-12` (`ExplainPanel`), `SCR-13` (`ProgressPanel`), dan `SCR-14` (`ProfilePanel`).
+- `src/lib/offlineStore.ts` (IndexedDB `gymplan-db` dengan fallback `localStorage`, `PRD I1`), dimirror oleh `SymptomsPanel` & `OfflineSetLogger`.
+- `src/lib/api.ts` (API client timeout 10 detik `PRD K3` & envelope error `PRD I7`), dipakai oleh semua panel.
+- Uji aksesibilitas token/CSS (`a11y.test.tsx`) + audit Chromium Playwright pada seluruh 5 tab + `SCR-01` (360px/320px/zoom 200% tanpa overflow, semua tombol ≥48px, 0 error console).
 
 ## Install & jalankan
 
@@ -38,7 +38,5 @@ npm run build    # tsc -b && vite build
 
 ## Belum dikerjakan
 
-Formulir interaktif penuh untuk alur onboarding/manajemen `SCR-01`–`SCR-06`, `SCR-09`–`SCR-11`,
-`SCR-13`–`SCR-14` (login OTP/Google, pilih/ganti gerakan, grafik progres, manajemen profil &
-persetujuan), wiring penuh `SymptomsPanel`/`OfflineSetLogger` ke `offlineStore` & `api.ts`,
-serta audit `axe-core` menyeluruh pada semua layar interaktif tersebut.
+Integrasi login OTP email & Google nyata (Supabase Auth + refresh JWT), penyuntingan penuh daftar
+cedera di `SCR-06`, serta audit `axe-core` otomatis pada semua state error/loading.

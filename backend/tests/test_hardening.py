@@ -208,6 +208,20 @@ def test_rate_limit_nfr_016_returns_429_per_user(fresh_db):
     assert client.get("/v1/me", headers=bob_h).status_code == 200
 
 
+def test_postgres_shared_rate_limit_store_across_instances(fresh_db):
+    from app.rate_limit import PostgresRateLimitStore
+
+    store_a = PostgresRateLimitStore(fresh_db.dsn)
+    store_b = PostgresRateLimitStore(fresh_db.dsn)
+    key = f"user:{uuid.uuid4()}"
+
+    assert store_a.allow(key, limit=2, window_seconds=60, now=0) is True
+    assert store_b.allow(key, limit=2, window_seconds=60, now=0) is True
+    # Shared counter across two separate store instances blocks the 3rd hit.
+    assert store_a.allow(key, limit=2, window_seconds=60, now=0) is False
+    assert store_b.allow(f"user:{uuid.uuid4()}", limit=2, window_seconds=60, now=0) is True
+
+
 def test_safe_005_floor_holds_even_on_static_research_arm(fresh_db):
     client, headers, user_id = _onboard(fresh_db.dsn, research=True, with_profile=True)
     with psycopg.connect(fresh_db.dsn, autocommit=True) as conn:

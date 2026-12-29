@@ -34,16 +34,20 @@ jobs:
       # installing the server package alone is not enough.
       - name: Install PostgreSQL server binaries
         run: |
-          # Pin the major version so a runner-image bump (which changes the
-          # distro default) cannot silently swap the PostgreSQL we test on.
+          # Prefer PostgreSQL 16 when available; otherwise install the runner
+          # distro's default server package (e.g. Ubuntu 26.04 ships 18) and
+          # resolve its actual /usr/lib/postgresql/<ver>/bin path below.
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
+          if apt-cache show postgresql-16 >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
+          else
+            sudo apt-get install -y --no-install-recommends postgresql postgresql-client
+          fi
 
       - name: Put PostgreSQL bin on PATH
         run: |
-          # Hardcoded to the pinned major (see above); no "pick newest" guess.
-          PG_BIN="/usr/lib/postgresql/16/bin"
-          test -x "$PG_BIN/initdb"
+          PG_BIN="$(find /usr/lib/postgresql -maxdepth 2 -type f -name initdb -printf '%h\n' | sort -V | tail -n 1)"
+          test -n "$PG_BIN" && test -x "$PG_BIN/initdb"
           echo "Using $PG_BIN"
           echo "$PG_BIN" >> "$GITHUB_PATH"
 

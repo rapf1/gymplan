@@ -353,3 +353,18 @@ body {
   outline: 3px solid var(--color-accent);
   outline-offset: -3px;
 }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-2);
+  cursor: pointer;
+}
+
+.checkbox-row input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}

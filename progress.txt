@@ -517,3 +517,45 @@ Belum bisa dilakukan oleh AI / masih menunggu:
 - Formulir interaktif penuh SCR-01..SCR-06/SCR-09..SCR-11/SCR-13..SCR-14 & login OTP/Google nyata.
 - Blocker manusia (PRD Lampiran 4 & 5): tinjauan klinis, etik ETH-001, izin TKPI DEP-003,
   ilustrasi asli D-01, survei harga lokal, tinjauan hukum UU 27/2022 & PP 33/2026 DEP-005.
+
+--- SESI LANJUTAN: CI FIX + POSTGRES RATE LIMIT + SCR-01..SCR-14 + MIGRASI API/IDB ---
+Investigasi GitHub Actions publik (read-only):
+- Run main 423dfb9 (52525774838) & ci-proves-red d636941 (52525780275) SAMA-SAMA gagal di step 3
+  'Install PostgreSQL server binaries' (frontend success), BUKAN di pytest!
+- .github/workflows/ci.yml diperbaiki: pakai postgresql-16 bila tersedia, fallback ke paket
+  postgresql default distro + deteksi otomatis /usr/lib/postgresql/*/bin.
+- Push SSH ke git@github.com:rapf1/gymplan.git masih DITOLAK ('Permission to rapf1/gymplan.git
+  denied to rapfii.') dan gh belum login; T-004 tetap passes: false sampai user push & konfirmasi
+  main HIJAU + ci-proves-red MERAH di step pytest.
+
+Backend:
+- Migrasi 0009_rate_limit_buckets.sql (+ rollback): tabel terkunci + fungsi SECURITY DEFINER
+  check_rate_limit().
+- backend/app/rate_limit.py: tambah PostgresRateLimitStore(database_url) untuk shared
+  multi-instance NFR-016 tanpa Redis eksternal.
+- tests/test_hardening.py: tambah test_postgres_shared_rate_limit_store_across_instances.
+
+Frontend:
+- Layar interaktif baru sesuai PRD K1-K3:
+  * Onboarding/OnboardingFlow.tsx (SCR-01..SCR-06)
+  * Plan/PlanPanel.tsx (SCR-09..SCR-10)
+  * Meal/MealPanel.tsx (SCR-11, sembunyi saat SAFE-014 tersembunyi)
+  * Progress/ProgressPanel.tsx (SCR-13, empty state, SVG + ringkasan teks, berat 409)
+  * Profile/ProfilePanel.tsx (SCR-14: persetujuan/cabut, ekspor JSON, keberatan, hapus akun)
+- App.tsx disambungkan ke seluruh panel + proteksi nutritionStatus === 'tersembunyi'.
+- Migrasi call-site ExplainPanel, SymptomsPanel, dan OfflineSetLogger ke apiRequest (api.ts,
+  timeout 10s) & mirror idbSet (offlineStore.ts, IndexedDB).
+- Screens.test.tsx: 5 test baru untuk seluruh layar utama.
+
+Verifikasi:
+- Backend: ruff check . bersih, pytest -q -> 461 passed in 58.91s (0 warnings).
+- Frontend: eslint bersih, vitest -> 27 passed (7 file), tsc -b && vite build exit 0.
+- Playwright Chromium nyata: seluruh 5 tab + SCR-01 -> 0 overflow (360/320/zoom 200%),
+  0 tombol <48px, 0 console/page error.
+- Static security scan diff: bersih.
+
+Tetap tidak bisa dikerjakan / dipalsukan AI:
+- Push ke GitHub (menunggu akses tulis rapf1 / collaborator rapfii).
+- RS256/JWKS (cryptography) & pemindahan psycopg dari dev deps (gate lisensi ci.yml / Lampiran 5).
+- Blocker manusia PRD Lampiran 4 & 5: tinjauan klinis, etik ETH-001, izin TKPI DEP-003,
+  ilustrasi asli D-01, survei harga lokal, tinjauan hukum UU 27/2022 & PP 33/2026 DEP-005.

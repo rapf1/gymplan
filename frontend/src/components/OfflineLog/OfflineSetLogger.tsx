@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { apiRequest } from '../../lib/api'
+import { idbSet } from '../../lib/offlineStore'
 
 export interface QueuedSet {
   sessionClientId: string
@@ -42,6 +44,7 @@ function writeQueue(items: QueuedSet[]): void {
   } catch {
     // Ignore storage quota errors in restricted environments.
   }
+  void idbSet(STORAGE_KEY, items)
 }
 
 function getOrCreateSessionId(): string {
@@ -112,49 +115,44 @@ export function OfflineSetLogger({
       })),
     }))
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    const token = authTokenRef.current?.()
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-
-    try {
-      const res = await fetch(`${apiBase}/logs/sync`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ sessions }),
-      })
-      if (!res.ok) {
-        setSyncMessage('Sinkronisasi tertunda — server belum menerima log.')
-        return
-      }
-      const body = (await res.json()) as {
-        errors?: Array<{ client_id?: string; message?: string }>
-      }
-      const failedIds = new Set((body.errors ?? []).map((e) => e.client_id).filter(Boolean))
-
-      // Re-read the latest queue after await so sets logged mid-flight are never dropped.
-      const latest = readQueue()
-      const updated = latest.map((item) =>
-        sentIds.has(item.clientId) && !failedIds.has(item.clientId)
-          ? { ...item, synced: true }
-          : item,
+    const res = await apiRequest<{
+      errors?: Array<{ client_id?: string; message?: string }>
+    }>('/logs/sync', {
+      apiBase,
+      method: 'POST',
+      getAuthToken: authTokenRef.current,
+      body: { sessions },
+    })
+    if (!res.ok) {
+      setSyncMessage(
+        res.status === 0
+          ? 'Tersimpan luring — belum tersinkron.'
+          : 'Sinkronisasi tertunda — server belum menerima log.',
       )
-      writeQueue(updated)
-      setSets(updated)
+      return
+    }
+    const body = res.data ?? {}
+    const failedIds = new Set((body.errors ?? []).map((e) => e.client_id).filter(Boolean))
 
-      if (failedIds.size > 0) {
-        const detail = body.errors?.[0]?.message
-        setSyncMessage(
-          detail
-            ? `Sebagian log ditolak: ${detail}`
-            : 'Sebagian log belum tersinkron. Akan dicoba ulang.',
-        )
-      } else {
-        setSyncMessage('Semua log sudah tersinkron.')
-      }
-    } catch {
-      setSyncMessage('Tersimpan luring — belum tersinkron.')
+    // Re-read the latest queue after await so sets logged mid-flight are never dropped.
+    const latest = readQueue()
+    const updated = latest.map((item) =>
+      sentIds.has(item.clientId) && !failedIds.has(item.clientId)
+        ? { ...item, synced: true }
+        : item,
+    )
+    writeQueue(updated)
+    setSets(updated)
+
+    if (failedIds.size > 0) {
+      const detail = body.errors?.[0]?.message
+      setSyncMessage(
+        detail
+          ? `Sebagian log ditolak: ${detail}`
+          : 'Sebagian log belum tersinkron. Akan dicoba ulang.',
+      )
+    } else {
+      setSyncMessage('Semua log sudah tersinkron.')
     }
   }, [apiBase])
 

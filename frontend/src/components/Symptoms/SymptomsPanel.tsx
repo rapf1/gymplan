@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { apiRequest } from '../../lib/api'
+import { idbSet } from '../../lib/offlineStore'
 
 export type RedFlagSymptom =
   | 'nyeri_dada'
@@ -66,6 +68,7 @@ function writePendingSymptoms(list: PendingSymptom[]): void {
   } catch {
     // Best-effort local persistence; emergency alert must still render immediately.
   }
+  void idbSet(STORAGE_KEY, list)
 }
 
 function enqueueSymptom(entry: PendingSymptom): void {
@@ -79,32 +82,24 @@ async function sendSymptom(
   apiBase: string,
   getAuthToken?: () => string | null,
 ): Promise<'ok' | 'retry' | 'reject'> {
-  try {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    const token = getAuthToken?.()
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-    const payload =
-      entry.type === 'nyeri_sendi'
-        ? {
-          client_id: entry.clientId,
-          type: entry.type,
-          area: entry.area,
-          score: entry.score,
-        }
-        : { client_id: entry.clientId, type: entry.type }
-    const res = await fetch(`${apiBase}/symptoms`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-    })
-    if (res.ok) return 'ok'
-    if (res.status === 400 || res.status === 422) return 'reject'
-    return 'retry'
-  } catch {
-    return 'retry'
-  }
+  const payload =
+    entry.type === 'nyeri_sendi'
+      ? {
+        client_id: entry.clientId,
+        type: entry.type,
+        area: entry.area,
+        score: entry.score,
+      }
+      : { client_id: entry.clientId, type: entry.type }
+  const res = await apiRequest('/symptoms', {
+    apiBase,
+    method: 'POST',
+    getAuthToken,
+    body: payload,
+  })
+  if (res.ok) return 'ok'
+  if (res.status === 400 || res.status === 422) return 'reject'
+  return 'retry'
 }
 
 export interface SymptomsPanelProps {
