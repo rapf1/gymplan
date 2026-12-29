@@ -177,18 +177,3 @@ def plan_gate(request: Request, user_id: CurrentUser) -> None:
         raise ApiError(403, STATUS_BLOCKED, "Rencana latihan ditahan dulu.", None)
 
 
-@router.post("/plans", status_code=201)
-def create_plan(
-    user_id: CurrentUser,
-    request: Request,
-    _gate: None = Depends(plan_gate),  # noqa: B008
-) -> dict[str, object]:
-    """API-06.
-
-    T-021 builds the plan body; for now the endpoint exists so the TC-002
-    access rule (403 on a held screening) is enforced at the real URL instead
-    of only in a test double.
-    """
-    raise ApiError(
-        422, "NO_FEASIBLE_PLAN", "Penyusun rencana latihan belum tersedia.", None
-    )

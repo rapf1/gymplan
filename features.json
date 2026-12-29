@@ -74,35 +74,35 @@
     "milestone": "M2",
     "description": "Target gizi dan penjelasannya (FR-007, FR-201 sampai FR-206)",
     "check": "python -m pytest tests/",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-021",
     "milestone": "M2",
     "description": "Penyusun rencana latihan (FR-003, FR-101 sampai FR-105)",
     "check": "python -m pytest tests/",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-022",
     "milestone": "M2",
     "description": "Progresi, kalibrasi, pembulatan beban (FR-106 sampai FR-111, SAFE-009, SAFE-010)",
     "check": "python -m pytest tests/",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-023",
     "milestone": "M2",
     "description": "Deload, antrean, jeda, kepatuhan (FR-112, FR-114 sampai FR-116, SAFE-013)",
     "check": "python -m pytest tests/",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-024",
     "milestone": "M2",
     "description": "Koreksi dua mingguan (FR-011, FR-207, SAFE-007, SAFE-008)",
     "check": "python -m pytest tests/",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-030",

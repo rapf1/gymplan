@@ -44,3 +44,21 @@ TEMUAN/AMBIGUITAS PRD yang perlu diketahui:
    gerbang 403 (TC-002) sudah nyata di URL aslinya, bukan di test double.
 
 Cek: pytest -q -> 294 passed; ruff bersih; mutation gabungan M1 17/17 CAUGHT.
+
+--- M2 SELESAI (T-020..T-024) ---
+T-020 FR-007/FR-012: GET /v1/nutrition/target. 10 test. TC-007 (Dina -> 1790/112/50/223, serat 32, air 2350)
+  dan TC-012 (tiap angka punya rumus, label, sumber, batasan). Rumus BMR diperiksa ULANG oleh test
+  memakai AST walker (bukan eval) supaya angka yang dipublikasikan tidak bisa menyimpang dari rumusnya.
+T-021 FR-003/FR-101..105: POST /v1/plans + GET /v1/plans/current. 12 test. UT-21/23/24, TC-003.
+T-022 FR-106..111/SAFE-009/010: app/domain/progression.py. 12 test. UT-17..19, UT-22, FR-110.
+T-023 FR-112/114..116/SAFE-013: deload, queue, adherence. 13 test. UT-20 (13/14/28 hari -> 40/35/30 kg).
+T-024 FR-011/FR-207/SAFE-007/008: app/domain/correction.py. 8 test. UT-13..16, TC-011.
+
+TEMUAN:
+1. UT-21 vs UT-24 memakai istirahat berbeda (90 dtk vs 150 dtk untuk kekuatan). Keduanya benar;
+   test saya sempat salah mencampur. Dijelaskan di docstring test.
+2. floor_step(102.4, 2.5) = 100.0, bukan 102.5: pembulatan ke BAWAH ke kelipatan alat (FR-110).
+3. POST /v1/plans butuh katalog gerakan (FR-004/T-030). Selama tabel exercises kosong, plan tetap
+   dibuat dengan pola gerakan saja (exercise_id null) agar T-021 tidak memblokir T-030.
+
+Cek: pytest -q -> 349 passed; ruff bersih; mutation M2 10/10 CAUGHT.
