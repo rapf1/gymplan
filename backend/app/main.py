@@ -48,6 +48,7 @@ from app.errors import (
     unhandled_error_handler,
     validation_error_handler,
 )
+from app.rate_limit import RateLimitStore, make_rate_limit_middleware
 
 API_PREFIX = "/v1"
 
@@ -60,7 +61,11 @@ class _EchoBody(BaseModel):
     count: int
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    rate_limit_store: RateLimitStore | None = None,
+) -> FastAPI:
     settings = settings or load_settings()
     _validate_settings(settings)
 
@@ -81,10 +86,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(Exception, unhandled_error_handler)
 
     app.middleware("http")(_redacting_access_log)
-    # NFR-016 install point: the 60 req/min/user limiter goes here. It needs a
-    # shared store once more than one instance serves traffic, which is why it
-    # is deferred rather than half-implemented with in-memory counters.
-    # app.middleware("http")(_rate_limit)
+    # NFR-016: 60 req/min/user limiter. InMemoryRateLimitStore is single-instance;
+    # inject a shared RateLimitStore (e.g. Redis) when scaling horizontally.
+    app.middleware("http")(
+        make_rate_limit_middleware(
+            store=rate_limit_store,
+            limit_per_minute=settings.rate_limit_per_minute,
+        )
+    )
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(me.router, prefix=API_PREFIX)

@@ -735,7 +735,7 @@ flowchart LR
 ```sql
 create table users (
   id uuid primary key,
-  birth_date date not null,
+  birth_date date not null, -- migrasi 0003: dibuat nullable agar persetujuan (FR-001) bisa tercatat sebelum cek usia (SAFE-001); age_gate tetap menolak NULL dan usia di luar 19-60
   role text not null default 'user' check (role in ('user','reviewer','admin')),
   created_at timestamptz not null default now()
 );
@@ -976,6 +976,8 @@ Semua endpoint berawalan `/v1`, memakai JSON, dan memerlukan header `Authorizati
 | API-19 | GET /export | ekspor | tidak ada | JSON | FR-014 |
 | API-20 | POST /symptoms | lapor gejala atau nyeri | type, area, score | status baru | SAFE-011, SAFE-012 |
 | API-21 | GET /health | cek layanan | tidak ada | ok | operasional |
+
+> **Catatan sinkronisasi implementasi:** Endpoint tambahan di luar tabel `API-01`–`API-21` (`GET /consents`, `POST /consents/{id}/withdraw`, `GET /screenings/current`, `GET /profile`, `GET /body-metrics`, `GET /foods`, `GET/POST /objections`, `POST /research/*`, `POST /planning/*`, `POST /progression/*`) didokumentasikan pada `docs/ARCHITECTURE.md` bagian `I3a`.
 
 Contoh API-03:
 
@@ -1376,7 +1378,7 @@ Angka ini belum memperhitungkan peserta yang keluar. Untuk uji efektivitas, tamb
 
 # M. Rencana kerja
 
-Asumsi: 1 developer, sekitar 20 jam per minggu [ASUMSI]. v0.1 memperkirakan 3 bulan; dengan kapasitas ini dan cakupan v1.0, perkiraannya 28 minggu sampai siap uji. Semua tanggal adalah Senin di tahun 2027.
+Asumsi: 1 developer, sekitar 20 jam per minggu [ASUMSI]. v0.1 memperkirakan 3 bulan; dengan kapasitas ini dan cakupan v1.0, perkiraannya 28 minggu sampai siap uji (uji tertutup, penutupan data, dan laporan berlanjut sampai minggu 40–42). Semua tanggal adalah Senin di tahun 2027.
 
 ## M1. Milestone mingguan
 
@@ -1467,7 +1469,7 @@ Dicari 28 Desember 2026. Tidak ada naskah yang dibaca utuh. **Abstrak** berarti 
 | E-07 | Helms ER, Aragon AA, Fitschen PJ (2014), J Int Soc Sports Nutr 11:20. DOI 10.1186/1550-2783-11-20. Cuplikan. | Binaragawan natural, persiapan lomba | Turun 0,5–1% berat per minggu | Atlet ramping, bukan pemula |
 | E-08 | Iraki J, Fitschen P, Espinar S, Helms E (2019), Sports 7(7):154. DOI 10.3390/sports7070154. Abstrak. | Binaragawan natural, off-season | Surplus 10–20%; naik 0,25–0,5% per minggu; protein 1,6–2,2 g/kg | Review naratif |
 | N-01 | Morton RW dkk. (2018), Br J Sports Med 52(6):376–384. DOI 10.1136/bjsports-2017-097608. Abstrak. | 49 RCT, 1863 dewasa sehat | Di atas sekitar 1,6 g/kg/hari tidak menambah massa bebas lemak | Penerapan pada defisit dan obesitas perlu dicek |
-| N-02 | WHO (2023), pedoman lemak dan karbohidrat. https://www.who.int/news/item//17-07-2023-who-updates-guidelines-on-fats-and-carbohydrates Cuplikan. | Dewasa umum | Lemak ≤ 30% energi; serat ≥ 25 g/hari | Pencegahan penyakit, bukan performa |
+| N-02 | WHO (2023), pedoman lemak dan karbohidrat. https://www.who.int/news/item/17-07-2023-who-updates-guidelines-on-fats-and-carbohydrates Cuplikan. | Dewasa umum | Lemak ≤ 30% energi; serat ≥ 25 g/hari | Pencegahan penyakit, bukan performa |
 | N-03 | Permenkes 28/2019 (AKG). https://jdih.kemkes.go.id Cuplikan tabel. | Penduduk Indonesia | Acuan serat dan air | Cocokkan dengan naskah resmi utuh |
 | N-04 | WHO expert consultation (2004), Lancet 363(9403):157–163. DOI 10.1016/S0140-6736(03)15268-3. Abstrak. | Populasi Asia | Titik tindakan IMT 23; 27,5; 32,5; 37,5 | Bukan diagnosis |
 | N-05 | Kategori IMT Indonesia dari sumber sekunder: https://ejurnal.ung.ac.id/index.php/tominisports/article/download/42241/14832 Cuplikan. | Dewasa Indonesia | Kurus < 18,5; normal 18,5–25,0; gemuk ringan > 25,0–27,0; berat > 27,0 | Dokumen resmi belum dibuka |

@@ -453,3 +453,67 @@ Verifikasi:
   psycopg dari optional dev deps, paginasi GET /v1/consents, client_id idempoten POST /v1/symptoms,
   layar penuh SCR-01..14 + IndexedDB + audit axe-core/zoom 200%, serta typo/sinkronisasi PRD.md
   dan blocker manusia (Lampiran 4 & 5).
+
+--- REVIEW RETROAKTIF M4-M6 + ITEM KODE TERTUNDA + SINKRONISASI PRD ---
+Subagent reviewer independen (Retroactive M4-M6 Reviewer) kembali online dan menemukan bug nyata
+yang langsung diperbaiki bersama seluruh item kode tertunda yang memungkinkan di lokal.
+
+Backend & DB:
+- Migrasi 0007_symptoms_idempotency.sql (+ rollback): tabel symptom_reports ber-RLS untuk
+  idempotensi POST /v1/symptoms berbasis (user_id, client_id) + deteksi 409 IDEMPOTENCY_KEY_REUSED;
+  ikut diekspor oleh GET /v1/export & masuk HEALTH_TABLES.
+- Migrasi 0008_hardening_and_fixes.sql (+ rollback): perketat is_account_deleted() agar wajib
+  memeriksa app_current_user() (tutup existence oracle) + tabel research_stratum_counters terkunci
+  & fungsi next_research_position() untuk blok acak berstrata 1:1 atomik di bawah RLS.
+- backend/app/rate_limit.py: rate limiter NFR-016 (60 req/min/user) dengan protokol RateLimitStore
+  & default InMemoryRateLimitStore thread-safe (injeksi Redis/shared store siap untuk multi-instance).
+- backend/app/config.py: enable_diagnostics kini default False (fail-closed; aktif hanya bila
+  ENV dev/development/test/local atau ENABLE_DIAGNOSTICS=1).
+- backend/app/domain/correction.py & api/corrections.py: clamp lantai SAFE-005 kini menetapkan
+  reason='safe_005' sehingga arm riset 'statis' tidak dapat menekan kalori di bawah 1200/1500;
+  guard height_cm NULL.
+- backend/app/api/nutrition.py, menus.py, research.py: cek screening != 'target' sebelum membaca
+  profile[2] (tutup 500 crash pada profil tersembunyi), guard NULL height/weight, pakai today_utc()
+  (bukan current_date), tampilkan correction_kcal pada rumus explain() (FR-012).
+- backend/app/api/age.py: today_utc() memakai UTC eksplisit.
+- backend/app/api/consents.py: paginasi limit/offset + metadata total pada GET /v1/consents.
+- backend/app/api/plans.py: wiring apply_arm_to_weekly_sets() untuk arm riset 'statis' pada
+  create_plan() & reorganize_plan(); samakan field 'pattern' di branch else reorganize_plan().
+- backend/app/api/research.py & gates.py: cache _EPHEMERAL_STUDY_SEED proses, pakai
+  next_research_position(), HTTP 200 idempoten untuk re-enroll, lepas health_data_gate dari
+  ETH-003 withdraw dan ETH-005 adverse-events (tercatat di GATE_EXEMPT).
+- backend/tests/test_hardening.py: 9 test regresi mencakup semua perbaikan di atas.
+
+Frontend:
+- src/lib/offlineStore.ts: IndexedDB (gymplan-db v1) dengan fallback transparan localStorage.
+- src/lib/api.ts: API client terpusat dengan timeout 10 detik (PRD K3) & envelope error PRD I7.
+- src/lib/lib.test.ts: 3 unit test untuk offlineStore & apiRequest (termasuk timeout 10s).
+- App.tsx + global.css: navigasi bawah 5 tab (Hari Ini, Rencana, Makan, Progres, Profil) sesuai
+  PRD K1, target sentuh >=48px.
+- SymptomsPanel.tsx: kirim client_id ke POST /v1/symptoms; hanya enqueue saat 'retry' (tidak saat
+  400/422 'reject'); tampilkan catatan droppedCount juga saat partial flush.
+- ExplainPanel.tsx: guard res.json() pada status 403.
+
+Dokumen:
+- PRD.md: perbaiki typo URL N-02 (double slash), klarifikasi M1 (28 minggu siap uji, lanjut
+  sampai minggu 40-42), catatan migrasi 0003 di I3, dan rujukan endpoint tambahan di I4.
+- docs/ARCHITECTURE.md & frontend/README.md: disinkronkan dengan migrasi 0007-0008, rate limiter
+  NFR-016, IndexedDB, api.ts, navigasi 5 tab, dan hasil audit Playwright Chromium.
+
+Verifikasi:
+- Backend: ruff check . bersih, pytest -q -> 460 passed in 58.16s (0 warnings).
+- Frontend: eslint bersih, vitest -> 22 passed (6 file), tsc -b && vite build exit 0.
+- Playwright Chromium nyata (360px, 320px, zoom 200%): 0 overflow, 0 tombol <48px, kontras light
+  17.49 & dark 16.98, 5 tab navigasi bekerja, 0 console/page error.
+- Static security scan diff: bersih.
+
+Belum bisa dilakukan oleh AI / masih menunggu:
+- Push GitHub & T-004: gh belum login dan SSH masih terautentikasi sebagai rapfii (ditolak ke
+  rapf1/gymplan.git). Setelah user login sebagai rapf1 atau menambah rapfii sebagai collaborator,
+  push main & konfirmasi run ci-proves-red merah di Actions.
+- RS256/JWKS (cryptography) & pemindahan psycopg dari dev deps: masih ditahan oleh gate lisensi
+  ci.yml (cffi MIT-0 / certifi MPL-2.0 / LGPL-3.0 psycopg) menunggu tinjauan hukum Lampiran 5.
+- Store bersama rate limit (Redis) untuk multi-instance produksi.
+- Formulir interaktif penuh SCR-01..SCR-06/SCR-09..SCR-11/SCR-13..SCR-14 & login OTP/Google nyata.
+- Blocker manusia (PRD Lampiran 4 & 5): tinjauan klinis, etik ETH-001, izin TKPI DEP-003,
+  ilustrasi asli D-01, survei harga lokal, tinjauan hukum UU 27/2022 & PP 33/2026 DEP-005.

@@ -176,6 +176,11 @@ def export_data(
                 "select * from adverse_events where user_id = %s order by occurred_at",
                 (user_id,),
             ),
+            "symptom_reports": _fetch_all_dicts(
+                conn,
+                "select * from symptom_reports where user_id = %s order by created_at",
+                (user_id,),
+            ),
         }
     return data
 

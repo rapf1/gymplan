@@ -1,7 +1,11 @@
 # GymPlan frontend
 
-PWA perencana latihan beban dan makan. Sudah berisi 3 panel fitur M3/M5 (`SymptomsPanel`,
-`OfflineSetLogger`, `ExplainPanel`) dan uji aksesibilitas token/CSS (`a11y.test.tsx`).
+PWA perencana latihan beban dan makan. Sudah berisi:
+- Navigasi bawah 5 tab (`Hari Ini`, `Rencana`, `Makan`, `Progres`, `Profil`) sesuai `PRD K1`.
+- 3 panel fitur M3/M5 (`SymptomsPanel`, `OfflineSetLogger`, `ExplainPanel`).
+- `src/lib/offlineStore.ts` (IndexedDB `gymplan-db` dengan fallback `localStorage`, `PRD I1`).
+- `src/lib/api.ts` (API client timeout 10 detik `PRD K3` & envelope error `PRD I7`).
+- Uji aksesibilitas token/CSS (`a11y.test.tsx`) + audit Chromium Playwright (360px/320px/zoom 200% tanpa overflow, tombol ≥48px, kontras light/dark >16:1).
 
 ## Install & jalankan
 
@@ -34,6 +38,7 @@ npm run build    # tsc -b && vite build
 
 ## Belum dikerjakan
 
-Layar penuh SCR-01 sampai SCR-14 (login OTP/Google, onboarding, Rencana, Makan, Progres,
-Profil), routing, API client dengan refresh JWT, migrasi `localStorage` → `IndexedDB`
-(`PRD I1`), serta uji piksel browser nyata (`axe-core`/`pa11y`, zoom 200% di `NFR-005`/`006`).
+Formulir interaktif penuh untuk alur onboarding/manajemen `SCR-01`–`SCR-06`, `SCR-09`–`SCR-11`,
+`SCR-13`–`SCR-14` (login OTP/Google, pilih/ganti gerakan, grafik progres, manajemen profil &
+persetujuan), wiring penuh `SymptomsPanel`/`OfflineSetLogger` ke `offlineStore` & `api.ts`,
+serta audit `axe-core` menyeluruh pada semua layar interaktif tersebut.

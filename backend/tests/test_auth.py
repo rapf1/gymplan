@@ -41,6 +41,7 @@ def _settings(**overrides) -> Settings:
         "auth_issuer": ISSUER,
         "auth_audience": AUDIENCE,
         "api_cors_origin": None,
+        "enable_diagnostics": True,
     }
     base.update(overrides)
     return Settings(**base)

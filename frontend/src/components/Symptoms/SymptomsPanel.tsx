@@ -87,8 +87,13 @@ async function sendSymptom(
     }
     const payload =
       entry.type === 'nyeri_sendi'
-        ? { type: entry.type, area: entry.area, score: entry.score }
-        : { type: entry.type }
+        ? {
+          client_id: entry.clientId,
+          type: entry.type,
+          area: entry.area,
+          score: entry.score,
+        }
+        : { client_id: entry.clientId, type: entry.type }
     const res = await fetch(`${apiBase}/symptoms`, {
       method: 'POST',
       headers,
@@ -164,6 +169,17 @@ export function SymptomsPanel({
           }
           : prev,
       )
+    } else if (droppedCount > 0) {
+      setAlertState((prev) =>
+        prev
+          ? {
+            ...prev,
+            syncNote:
+              `${droppedCount} laporan ditolak server dan dilewati; ` +
+              `${remaining.length} laporan masih menunggu koneksi.`,
+          }
+          : prev,
+      )
     }
   }, [apiBase])
 
@@ -174,8 +190,8 @@ export function SymptomsPanel({
     window.addEventListener('online', onOnline)
     const timer = readPendingSymptoms().length > 0
       ? window.setTimeout(() => {
-          void flushPending()
-        }, 0)
+        void flushPending()
+      }, 0)
       : undefined
     return () => {
       window.removeEventListener('online', onOnline)
@@ -273,7 +289,7 @@ export function SymptomsPanel({
     }
 
     const synced = await sendSymptom(entry, apiBase, authTokenRef.current)
-    if (synced !== 'ok') {
+    if (synced === 'retry') {
       enqueueSymptom(entry)
       setPendingCount(readPendingSymptoms().length)
       setAlertState((prev) =>
@@ -281,9 +297,18 @@ export function SymptomsPanel({
           ? {
             ...prev,
             syncNote:
-              synced === 'reject'
-                ? 'Laporan ditolak server. Periksa kembali data.'
-                : 'Laporan disimpan luring dan akan disinkronkan saat koneksi kembali.',
+              'Laporan disimpan luring dan akan disinkronkan saat koneksi kembali.',
+          }
+          : prev,
+      )
+      return
+    }
+    if (synced === 'reject') {
+      setAlertState((prev) =>
+        prev
+          ? {
+            ...prev,
+            syncNote: 'Laporan ditolak server. Periksa kembali data.',
           }
           : prev,
       )

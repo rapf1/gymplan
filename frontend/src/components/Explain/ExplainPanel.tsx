@@ -61,10 +61,16 @@ export function ExplainPanel({ apiBase = '/v1', getAuthToken }: ExplainPanelProp
     try {
       const res = await fetch(`${apiBase}/nutrition/target`, { headers })
       if (res.status === 403) {
-        const body = (await res.json()) as { error?: { message?: string } }
+        let message: string | undefined
+        try {
+          const body = (await res.json()) as { error?: { message?: string } }
+          message = body.error?.message
+        } catch {
+          message = undefined
+        }
         setData(null)
         setBlockedMessage(
-          body.error?.message ||
+          message ||
             'Target gizi belum bisa ditampilkan untuk status Anda saat ini.',
         )
         return

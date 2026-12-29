@@ -311,3 +311,45 @@ body {
   font-weight: 600;
   font-size: 12px;
 }
+
+/* Bottom navigation shell (PRD K1), >=48px touch targets (NFR-007). */
+.shell {
+  min-height: 100vh;
+  padding-bottom: 72px;
+}
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+  z-index: 10;
+}
+
+.bottom-nav__item {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-top: 3px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bottom-nav__item--active {
+  color: var(--color-accent);
+  border-top-color: var(--color-accent);
+}
+
+.bottom-nav__item:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}

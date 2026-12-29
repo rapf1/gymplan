@@ -22,7 +22,7 @@ from app.api.gates import health_data_gate
 from app.db.session import user_transaction
 from app.domain.correction import evaluate_correction
 from app.domain.research import apply_arm_to_correction
-from app.errors import NOT_FOUND, STATUS_BLOCKED, ApiError
+from app.errors import INVALID_FIELD, NOT_FOUND, STATUS_BLOCKED, ApiError
 
 router = APIRouter()
 
@@ -75,6 +75,13 @@ def evaluate(
         raise ApiError(403, STATUS_BLOCKED, "Target gizi belum bisa dibuat.", None)
 
     sex, height_cm, goal = profile
+    if height_cm is None:
+        raise ApiError(
+            400,
+            INVALID_FIELD,
+            "Tinggi badan wajib diisi untuk evaluasi koreksi.",
+            "height_cm",
+        )
     tdee = payload.tdee_kcal
 
     # SAFE-007 needs maintenance energy. Rather than trust the client or fall

@@ -14,6 +14,7 @@ from app.api.gates import health_data_gate
 from app.api.profile_models import InjuryArea
 from app.db.session import user_transaction
 from app.domain.screening import TRAINING_ORDER
+from app.errors import ApiError
 
 router = APIRouter()
 
@@ -30,6 +31,7 @@ JOINT_PAIN_STOP_THRESHOLD = 4  # SAFE-012
 class SymptomIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    client_id: uuid.UUID | None = None
     type: SymptomType
     area: InjuryArea | None = None
     score: int | None = Field(default=None, ge=0, le=10)
@@ -44,6 +46,58 @@ class SymptomIn(BaseModel):
         return self
 
 
+def _existing_symptom_response(row, payload: SymptomIn) -> dict[str, object]:
+    stored_type, stored_area, stored_score = row[0], row[1], row[2]
+    if (stored_type, stored_area, stored_score) != (
+        payload.type,
+        payload.area,
+        payload.score,
+    ):
+        raise ApiError(
+            409,
+            "IDEMPOTENCY_KEY_REUSED",
+            "client_id sudah dipakai untuk laporan gejala yang berbeda.",
+            "client_id",
+        )
+    stop_session = bool(row[3])
+    stop_exercise = bool(row[4])
+    recorded = bool(row[5])
+    training_status = row[6]
+    marked_area = row[7]
+    referral = row[8]
+    if stop_session:
+        message = (
+            "Hentikan sesi segera. Hubungi layanan darurat 112 atau 119 "
+            "bila gejala berlanjut atau berat. Aplikasi ini bukan pengganti "
+            "tenaga kesehatan."
+        )
+        numbers = list(EMERGENCY_NUMBERS)
+    elif stop_exercise:
+        message = (
+            f"Hentikan gerakan ini dan area {payload.area} ditandai nyeri aktif. "
+            "Pertimbangkan konsultasi ke tenaga kesehatan."
+        )
+        numbers = []
+    else:
+        message = (
+            "Nyeri ringan tidak menghentikan gerakan. "
+            "Pantau rasa tidak nyaman saat bergerak."
+        )
+        numbers = []
+    return {
+        "type": stored_type,
+        "stop_session": stop_session,
+        "stop_exercise": stop_exercise,
+        "recorded": recorded,
+        "training_status": training_status,
+        "emergency_numbers": numbers,
+        "marked_injury_area": marked_area,
+        "referral": referral,
+        "duplicate": True,
+        "message": message,
+    }
+
+
 @router.post("/symptoms", status_code=201)
 def report_symptom(
     payload: SymptomIn,
@@ -54,6 +108,19 @@ def report_symptom(
 ) -> dict[str, object]:
     """API-20: SAFE-011 red flags hold training; SAFE-012 pain >= 4 marks active injury."""
     with user_transaction(database_url(request), user_id) as conn:
+        if payload.client_id is not None:
+            # Lock the user's screening lookup / idempotency check cleanly.
+            existing = conn.execute(
+                "select type, area, score, stop_session, stop_exercise, recorded, "
+                "       training_status, marked_injury_area, referral "
+                "from symptom_reports where user_id = %s and client_id = %s",
+                (user_id, payload.client_id),
+            ).fetchone()
+            if existing is not None:
+                body = _existing_symptom_response(existing, payload)
+                response.status_code = 200
+                return body
+
         latest = conn.execute(
             "select answers, training_status, nutrition_status "
             "from screenings where user_id = %s "
@@ -73,6 +140,38 @@ def report_symptom(
                 if TRAINING_ORDER["ditahan"] > TRAINING_ORDER.get(current_training, 0)
                 else current_training
             )
+            if payload.client_id is not None:
+                inserted = conn.execute(
+                    "insert into symptom_reports ("
+                    "id, user_id, client_id, type, area, score, stop_session, "
+                    "stop_exercise, recorded, training_status, marked_injury_area, referral"
+                    ") values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "on conflict (user_id, client_id) do nothing returning id",
+                    (
+                        uuid.uuid4(),
+                        user_id,
+                        payload.client_id,
+                        payload.type,
+                        payload.area,
+                        payload.score,
+                        True,
+                        True,
+                        True,
+                        new_training,
+                        None,
+                        "dokter",
+                    ),
+                ).fetchone()
+                if inserted is None:
+                    existing = conn.execute(
+                        "select type, area, score, stop_session, stop_exercise, recorded, "
+                        "       training_status, marked_injury_area, referral "
+                        "from symptom_reports where user_id = %s and client_id = %s",
+                        (user_id, payload.client_id),
+                    ).fetchone()
+                    response.status_code = 200
+                    return _existing_symptom_response(existing, payload)
+
             updated_answers = dict(current_answers)
             updated_answers["last_red_flag"] = payload.type
             conn.execute(
@@ -105,7 +204,40 @@ def report_symptom(
         # SAFE-012: joint pain >= 4 stops the exercise and marks the area active ('nyeri').
         assert payload.area is not None and payload.score is not None
         stop_exercise = payload.score >= JOINT_PAIN_STOP_THRESHOLD
-        marked_area: str | None = None
+        marked_area: str | None = payload.area if stop_exercise else None
+        referral = "fisioterapis" if stop_exercise else None
+        if payload.client_id is not None:
+            inserted = conn.execute(
+                "insert into symptom_reports ("
+                "id, user_id, client_id, type, area, score, stop_session, "
+                "stop_exercise, recorded, training_status, marked_injury_area, referral"
+                ") values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "on conflict (user_id, client_id) do nothing returning id",
+                (
+                    uuid.uuid4(),
+                    user_id,
+                    payload.client_id,
+                    payload.type,
+                    payload.area,
+                    payload.score,
+                    False,
+                    stop_exercise,
+                    stop_exercise,
+                    current_training,
+                    marked_area,
+                    referral,
+                ),
+            ).fetchone()
+            if inserted is None:
+                existing = conn.execute(
+                    "select type, area, score, stop_session, stop_exercise, recorded, "
+                    "       training_status, marked_injury_area, referral "
+                    "from symptom_reports where user_id = %s and client_id = %s",
+                    (user_id, payload.client_id),
+                ).fetchone()
+                response.status_code = 200
+                return _existing_symptom_response(existing, payload)
+
         if stop_exercise:
             conn.execute(
                 "insert into injuries (user_id, area, status, updated_at) "
@@ -114,7 +246,8 @@ def report_symptom(
                 "status = 'nyeri', updated_at = now()",
                 (user_id, payload.area),
             )
-            marked_area = payload.area
+            conn.commit()
+        elif payload.client_id is not None:
             conn.commit()
 
         if not stop_exercise:
@@ -128,7 +261,7 @@ def report_symptom(
             "training_status": current_training,
             "emergency_numbers": [],
             "marked_injury_area": marked_area,
-            "referral": "fisioterapis" if stop_exercise else None,
+            "referral": referral,
             "message": (
                 f"Hentikan gerakan ini dan area {payload.area} ditandai nyeri aktif. "
                 "Pertimbangkan konsultasi ke tenaga kesehatan."

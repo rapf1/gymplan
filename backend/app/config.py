@@ -21,7 +21,8 @@ class Settings:
     auth_audience: str | None = None
     api_cors_origin: str | None = None
     database_url: str | None = None
-    enable_diagnostics: bool = True
+    enable_diagnostics: bool = False
+    rate_limit_per_minute: int = 60
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -42,6 +43,8 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
 
     algorithms = [a.strip() for a in (e.get("AUTH_ALGORITHMS") or "").split(",") if a.strip()]
 
+    env_name = e.get("ENV", "").strip().lower()
+    diag_flag = e.get("ENABLE_DIAGNOSTICS", "").strip().lower() in {"1", "true", "yes"}
     return Settings(
         auth_keys=keys,
         auth_algorithms=algorithms,
@@ -49,5 +52,6 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         auth_audience=e.get("AUTH_AUDIENCE") or None,
         api_cors_origin=e.get("API_CORS_ORIGIN") or None,
         database_url=e.get("DATABASE_URL") or None,
-        enable_diagnostics=(e.get("ENV", "dev").strip().lower() != "production"),
+        enable_diagnostics=(diag_flag or env_name in {"dev", "development", "test", "local"}),
+        rate_limit_per_minute=int(e.get("RATE_LIMIT_PER_MINUTE", "60")),
     )

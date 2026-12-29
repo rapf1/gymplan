@@ -126,4 +126,19 @@ describe('SymptomsPanel (SAFE-011, SAFE-012, SAFE-015)', () => {
       expect(JSON.parse(window.localStorage.getItem('gymplan.pending_symptoms') || '[]')).toHaveLength(0)
     })
   })
+
+  it('does not enqueue permanently rejected 400 joint pain reports', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) }),
+    )
+
+    render(<SymptomsPanel onStopSession={vi.fn()} onStopExercise={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText(/skala nyeri/i), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: /lapor nyeri sendi/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/ditolak server/i)
+    expect(JSON.parse(window.localStorage.getItem('gymplan.pending_symptoms') || '[]')).toHaveLength(0)
+  })
 })

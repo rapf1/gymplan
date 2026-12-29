@@ -32,7 +32,7 @@ from app.engine.nutrition import (
 from app.engine.nutrition import (
     target as engine_target,
 )
-from app.errors import NOT_FOUND, STATUS_BLOCKED, ApiError
+from app.errors import INVALID_FIELD, NOT_FOUND, STATUS_BLOCKED, ApiError
 
 router = APIRouter()
 
@@ -56,10 +56,11 @@ def _profile(conn, user_id: uuid.UUID):
 
 def _average_weight(conn, user_id: uuid.UUID, fallback: float) -> float:
     """PRD F2: 7-day average weight, or the onboarding weight if none yet."""
+    cutoff = today_utc() - dt.timedelta(days=7)
     row = conn.execute(
         "select avg(weight_kg) from body_metrics "
-        "where user_id = %s and measured_on > current_date - 7",
-        (user_id,),
+        "where user_id = %s and measured_on > %s",
+        (user_id, cutoff),
     ).fetchone()
     return float(row[0]) if row and row[0] is not None else fallback
 
@@ -95,7 +96,7 @@ def _round_one_decimal(value: float) -> float:
 
 
 def explain(sex: str, age: int, height: float, weight: float, work: str,
-            days: int, goal: str, result: dict) -> list[dict]:
+            days: int, goal: str, result: dict, correction_kcal: int = 0) -> list[dict]:
     """FR-012: one entry per number, with formula, inputs, label, sources, limits.
 
     The formula strings are generated from the same inputs the engine used, and
@@ -106,6 +107,11 @@ def explain(sex: str, age: int, height: float, weight: float, work: str,
     sign = "+" if sex == "pria" else "-"
     constant = 5 if sex == "pria" else 161
     pal_value = engine_pal(work, days)
+    corr_suffix = ""
+    if correction_kcal > 0:
+        corr_suffix = f" + {correction_kcal}"
+    elif correction_kcal < 0:
+        corr_suffix = f" − {abs(correction_kcal)}"
 
     items = [
         {
@@ -118,7 +124,7 @@ def explain(sex: str, age: int, height: float, weight: float, work: str,
         },
         {
             "item": "tdee",
-            "formula": f"BMR × {pal_value:g}",
+            "formula": f"BMR × {pal_value:g}{corr_suffix}",
             "value": _round_one_decimal(result["tdee"]),
             "label": "ASUMSI",
             "sources": ["E-04"],
@@ -182,6 +188,13 @@ def compute_tdee(conn, user_id: uuid.UUID) -> int:
     profile = _profile(conn, user_id)
     if profile is None:
         raise ApiError(404, NOT_FOUND, "Profil belum diisi.", None)
+    if profile[1] is None or profile[2] is None:
+        raise ApiError(
+            400,
+            INVALID_FIELD,
+            "Tinggi dan berat badan wajib diisi untuk menghitung kebutuhan energi.",
+            "height_cm" if profile[1] is None else "weight_kg",
+        )
     birth_date = _birth_date(conn, user_id)
     weight = _average_weight(conn, user_id, float(profile[2]))
     sex, height, _w, work, _goal, days = profile
@@ -198,18 +211,24 @@ def get_target(
 ) -> dict[str, object]:
     with user_transaction(database_url(request), user_id) as conn:
         screening = _latest_screening(conn, user_id)
+        if screening is None:
+            raise ApiError(403, STATUS_BLOCKED, "Skrining belum selesai.", None)
+        if screening[0] != "target":
+            # SAFE-014: no numbers at all, not a zeroed target (and before reading NULL weight).
+            raise ApiError(403, STATUS_BLOCKED, "Target gizi belum bisa dibuat.", None)
         profile = _profile(conn, user_id)
         if profile is None:
             raise ApiError(404, NOT_FOUND, "Profil belum diisi.", None)
+        if profile[1] is None or profile[2] is None:
+            raise ApiError(
+                400,
+                INVALID_FIELD,
+                "Tinggi dan berat badan wajib diisi untuk menghitung target gizi.",
+                "height_cm" if profile[1] is None else "weight_kg",
+            )
         birth_date = _birth_date(conn, user_id)
         weight = _average_weight(conn, user_id, float(profile[2]))
         correction_kcal = latest_correction_kcal(conn, user_id)
-
-    if screening is None:
-        raise ApiError(403, STATUS_BLOCKED, "Skrining belum selesai.", None)
-    if screening[0] != "target":
-        # SAFE-014: no numbers at all, not a zeroed target.
-        raise ApiError(403, STATUS_BLOCKED, "Target gizi belum bisa dibuat.", None)
 
     sex, height, _onboarding_weight, work, goal, days = profile
     age = age_on(birth_date, today_utc())
@@ -230,7 +249,9 @@ def get_target(
             "water_ml": water,
         },
         "correction_kcal": correction_kcal,
-        "explain": explain(sex, age, height, weight, work, len(days), goal, result),
+        "explain": explain(
+            sex, age, height, weight, work, len(days), goal, result, correction_kcal
+        ),
         "notes": result["notes"],
         "rule_version": RULE_VERSION,
     }

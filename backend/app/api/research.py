@@ -8,7 +8,7 @@ import secrets
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.consents import CurrentUser, database_url
@@ -17,7 +17,7 @@ from app.api.nutrition import _average_weight
 from app.db.session import user_transaction
 from app.domain.research import generate_block_arm, make_stratum, make_study_code
 from app.domain.screening import QUESTIONS, is_positive
-from app.errors import NOT_FOUND, STATUS_BLOCKED, ApiError
+from app.errors import INVALID_FIELD, NOT_FOUND, STATUS_BLOCKED, ApiError
 
 router = APIRouter()
 
@@ -49,14 +49,18 @@ class AdverseEventIn(BaseModel):
         return cleaned
 
 
+_EPHEMERAL_STUDY_SEED = secrets.token_hex(16)
+
+
 def _study_seed() -> str:
-    return os.environ.get("RESEARCH_RANDOMIZATION_SEED") or secrets.token_hex(16)
+    return os.environ.get("RESEARCH_RANDOMIZATION_SEED") or _EPHEMERAL_STUDY_SEED
 
 
 @router.post("/research/enroll", status_code=201)
 def enroll_research(
     user_id: CurrentUser,
     request: Request,
+    response: Response,
     _health: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
     """Enroll an eligible participant with active separate research consent (ETH-002/004)."""
@@ -79,6 +83,7 @@ def enroll_research(
             (user_id,),
         ).fetchone()
         if existing is not None:
+            response.status_code = 200
             return {
                 "study_code": existing[0],
                 "arm": existing[1],
@@ -112,6 +117,13 @@ def enroll_research(
         if profile is None:
             raise ApiError(404, NOT_FOUND, "Profil belum diisi.", None)
         sex, height_cm, onboarding_weight, exp_months = profile
+        if height_cm is None or onboarding_weight is None:
+            raise ApiError(
+                400,
+                INVALID_FIELD,
+                "Tinggi dan berat badan wajib diisi untuk evaluasi kelayakan riset.",
+                "height_cm" if height_cm is None else "weight_kg",
+            )
         weight = _average_weight(conn, user_id, float(onboarding_weight))
         bmi = weight / ((height_cm / 100) ** 2)
         if bmi < 18.5:
@@ -120,10 +132,12 @@ def enroll_research(
             )
 
         stratum = make_stratum(sex, int(exp_months))
-        # Position derives from unpredictable cryptographic seed + own enrollment count
-        # (RLS prevents seeing other participants' rows; server secret guards assignment).
+        # Atomic sequential position per stratum via SECURITY DEFINER counter
+        # so 1:1 block balance holds even under RLS isolation (PRD L3).
         seed = _study_seed()
-        pos = int.from_bytes(secrets.token_bytes(2), "big")
+        pos = int(
+            conn.execute("select next_research_position(%s)", (stratum,)).fetchone()[0]
+        )
         arm = generate_block_arm(stratum=stratum, position=pos, seed=seed, block_size=4)
         study_code = make_study_code()
 
@@ -149,9 +163,12 @@ def enroll_research(
 def withdraw_research(
     user_id: CurrentUser,
     request: Request,
-    _health: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
-    """ETH-003: leave the study at any time without losing core service access."""
+    """ETH-003: leave the study at any time without losing core service access.
+
+    Intentionally NOT gated on health_data_gate so participants can always
+    withdraw even after revoking health consent or aging past 60.
+    """
     with user_transaction(database_url(request), user_id) as conn:
         row = conn.execute(
             "update research_enrollments "
@@ -177,9 +194,12 @@ def report_adverse_event(
     payload: AdverseEventIn,
     user_id: CurrentUser,
     request: Request,
-    _health: None = Depends(health_data_gate),  # noqa: B008
 ) -> dict[str, object]:
-    """ETH-005: record adverse event; serious app-related AE pauses study."""
+    """ETH-005: record adverse event; serious app-related AE pauses study.
+
+    Intentionally exempt from health_data_gate so safety events can always be
+    reported even if consent was withdrawn or the user aged past 60.
+    """
     study_paused = payload.severity == "serius" and payload.related == "ya"
     ae_id = uuid.uuid4()
     with user_transaction(database_url(request), user_id) as conn:

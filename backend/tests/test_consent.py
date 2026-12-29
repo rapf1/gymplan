@@ -31,6 +31,7 @@ def _client(database_url: str | None):
         auth_keys={KID: SECRET},
         auth_algorithms=["HS256"],
         database_url=database_url,
+        enable_diagnostics=True,
     )
     return TestClient(create_app(settings=settings), raise_server_exceptions=False)
 

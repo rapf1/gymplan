@@ -49,9 +49,9 @@ def today_utc() -> dt.date:
     """The clock lives here so tests can pin it.
 
     The rule engine itself never reads the clock (CLAUDE.md); this is the API
-    layer, which legitimately needs "today" to compute age.
+    layer, which legitimately needs "today" in UTC to compute age.
     """
-    return dt.date.today()
+    return dt.datetime.now(dt.timezone.utc).date()
 
 
 @router.post("/age-check")

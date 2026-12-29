@@ -20,7 +20,7 @@ from app.domain.foods import menu_disabled_by_allergy
 from app.domain.menu import build_daily_menu
 from app.engine import RULE_VERSION
 from app.engine.nutrition import target as engine_target
-from app.errors import NO_FEASIBLE_PLAN, NOT_FOUND, STATUS_BLOCKED, ApiError
+from app.errors import INVALID_FIELD, NO_FEASIBLE_PLAN, NOT_FOUND, STATUS_BLOCKED, ApiError
 
 router = APIRouter()
 
@@ -83,6 +83,13 @@ def create_menu(
             diet_pattern,
             budget_idr,
         ) = profile
+        if height is None or onboarding_weight is None:
+            raise ApiError(
+                400,
+                INVALID_FIELD,
+                "Tinggi dan berat badan wajib diisi untuk menyusun menu.",
+                "height_cm" if height is None else "weight_kg",
+            )
         user_allergies = list(allergies or [])
         if menu_disabled_by_allergy(user_allergies):
             # FR-209: allergy 'lainnya' turns off automated menu suggestions.

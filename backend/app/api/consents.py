@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.auth.deps import current_user_id
@@ -89,18 +89,32 @@ def grant_consent(payload: ConsentIn, user_id: CurrentUser, request: Request) ->
     }
 
 
+DEFAULT_CONSENT_LIMIT = 50
+MAX_CONSENT_LIMIT = 100
+
+
 @router.get("/consents")
-def list_consents(user_id: CurrentUser, request: Request) -> dict[str, list[dict[str, object]]]:
-    """The caller's own consents, active first.
+def list_consents(
+    user_id: CurrentUser,
+    request: Request,
+    limit: int = Query(default=DEFAULT_CONSENT_LIMIT, ge=1, le=MAX_CONSENT_LIMIT),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, object]:
+    """The caller's own consents, paginated, oldest first.
 
     RLS scopes this to ``app.user_id``; the explicit ``where`` keeps the intent
     in the query rather than relying on the policy alone (NFR-008).
     """
     with user_transaction(database_url(request), user_id) as conn:
+        total = conn.execute(
+            "select count(*) from consents where user_id = %s",
+            (user_id,),
+        ).fetchone()[0]
         rows = conn.execute(
             "select id, purpose, doc_version, granted_at, withdrawn_at from consents "
-            "where user_id = %s order by granted_at",
-            (user_id,),
+            "where user_id = %s order by granted_at, id "
+            "limit %s offset %s",
+            (user_id, limit, offset),
         ).fetchall()
     return {
         "consents": [
@@ -112,7 +126,8 @@ def list_consents(user_id: CurrentUser, request: Request) -> dict[str, list[dict
                 "withdrawn_at": r[4].isoformat() if r[4] else None,
             }
             for r in rows
-        ]
+        ],
+        "pagination": {"limit": limit, "offset": offset, "total": total},
     }
 
 

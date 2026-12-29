@@ -88,7 +88,7 @@ HEALTH_TABLES = (
     "screenings", "clearances", "profiles", "injuries", "body_metrics",
     "plans", "plan_sessions", "plan_items",
     "workout_sessions", "workout_logs", "nutrition_targets", "meal_plans",
-    "adherence_reports", "adverse_events",
+    "adherence_reports", "adverse_events", "symptom_reports",
 )
 
 # `users` is deliberately NOT in the list above. Its only health column is
@@ -120,6 +120,11 @@ GATE_EXEMPT = {
     # Statutory access/portability right (UU PDP / FR-014): RLS restricts every
     # table to the verified JWT owner even when consent has been withdrawn.
     "GET /v1/export": "hak ekspor data UU PDP (FR-014) dibatasi RLS ke pemilik token",
+    # Ethics safety rule (ETH-005): participants must always be able to report
+    # adverse events even after withdrawing consent or aging past 60.
+    "POST /v1/research/adverse-events": (
+        "laporan kejadian merugikan keselamatan peserta (ETH-005) wajib selalu terbuka"
+    ),
 }
 
 GATE_NAMES = frozenset({"health_data_gate", "health_gate", "age_gate"})

@@ -26,6 +26,7 @@ from app.api.screenings import plan_gate
 from app.db.session import user_transaction
 from app.domain import rescreening
 from app.domain.exercises import allowed_levels
+from app.domain.research import apply_arm_to_weekly_sets
 from app.engine import RULE_VERSION
 from app.engine.training import capacity, load_after_gap
 from app.engine.training import plan as engine_plan
@@ -142,6 +143,14 @@ def create_plan(
 
         rest = _rest_seconds(goal, experience)
         base, maximum, weekly = _set_bounds(goal, experience)
+        arm_row = conn.execute(
+            "select arm from research_enrollments "
+            "where user_id = %s and withdrawn_at is null",
+            (user_id,),
+        ).fetchone()
+        arm = arm_row[0] if arm_row else None
+        # PRD L3: static research arm holds weekly volume at initial base sets.
+        weekly = apply_arm_to_weekly_sets(arm, base_sets=base, adaptive_sets=weekly)
         result = engine_plan(len(days), minutes, rest, base, maximum, weekly)
 
         missing = sorted({
@@ -337,6 +346,13 @@ def reorganize_plan(
         )
         volume_reset = gap_days >= 28
         base_sets, max_sets, weekly = _set_bounds(goal, int(experience))
+        arm_row = conn.execute(
+            "select arm from research_enrollments "
+            "where user_id = %s and withdrawn_at is null",
+            (user_id,),
+        ).fetchone()
+        arm = arm_row[0] if arm_row else None
+        weekly = apply_arm_to_weekly_sets(arm, base_sets=base_sets, adaptive_sets=weekly)
 
         # Load old sessions/items before archiving (old plan stays archived per FR-116).
         old_sessions = conn.execute(
@@ -349,14 +365,14 @@ def reorganize_plan(
         for old_sid, _order, _template in old_sessions:
             rows = conn.execute(
                 "select i.position, i.exercise_id, i.sets, i.rep_low, i.rep_high, "
-                "       i.rir_min, i.rest_seconds, i.load_kg, e.equipment "
+                "       i.rir_min, i.rest_seconds, i.load_kg, e.equipment, e.pattern "
                 "from plan_items i "
                 "join exercises e on e.id = i.exercise_id "
                 "where i.plan_session_id = %s order by i.position",
                 (old_sid,),
             ).fetchall()
             session_items_map[old_sid] = rows
-            for _pos, ex_id, _s, _rl, _rh, _rir, _rs, load_kg, equip in rows:
+            for _pos, ex_id, _s, _rl, _rh, _rir, _rs, load_kg, equip, _pat in rows:
                 if load_kg is not None and ex_id not in prior_loads:
                     prior_loads[ex_id] = (float(load_kg), equip)
 
@@ -459,7 +475,7 @@ def reorganize_plan(
                 )
                 items = []
                 for (
-                    pos, ex_id, sets, rep_low, rep_high, rir_min, rest_s, load_kg, equip
+                    pos, ex_id, sets, rep_low, rep_high, rir_min, rest_s, load_kg, equip, pattern
                 ) in session_items_map[old_sid]:
                     new_sets = base_sets if volume_reset else sets
                     new_load = None
@@ -479,6 +495,7 @@ def reorganize_plan(
                          rir_min, rest_s, new_load),
                     )
                     items.append({
+                        "pattern": pattern,
                         "exercise_id": ex_id,
                         "sets": new_sets,
                         "load_kg": new_load,

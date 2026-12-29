@@ -100,9 +100,11 @@ def evaluate_correction(
     if new_kcal < FLOOR_KCAL[sex]:
         delta = FLOOR_KCAL[sex] - current_kcal
         new_kcal = FLOOR_KCAL[sex]
+        reason = "safe_005"
 
     messages = {
         "ok": "Target disesuaikan dari tren berat dua minggu.",
+        "safe_005": "Target dijaga di batas aman kalori minimum.",
         "safe_008": "Berat turun terlalu cepat: target dinaikkan 200 kkal.",
         "data_kurang": "Timbang kurang dari 3 kali di salah satu minggu, belum ada koreksi.",
         "kepatuhan_kurang": "Kepatuhan kurang dari 12 dari 14 hari, belum ada koreksi.",
