@@ -20,14 +20,18 @@ from app.api import (
     age,
     consents,
     corrections,
+    exercises,
     health,
+    logs,
     me,
     nutrition,
+    plan_items,
     planning,
     plans,
     profile,
     progression,
     screenings,
+    symptoms,
 )
 from app.api.gates import assert_health_routes
 from app.auth.deps import current_user_id
@@ -81,12 +85,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(consents.router, prefix=API_PREFIX)
     app.include_router(age.router, prefix=API_PREFIX)
     app.include_router(screenings.router, prefix=API_PREFIX)
+    app.include_router(symptoms.router, prefix=API_PREFIX)
     app.include_router(profile.router, prefix=API_PREFIX)
     app.include_router(nutrition.router, prefix=API_PREFIX)
     app.include_router(plans.router, prefix=API_PREFIX)
+    app.include_router(plan_items.router, prefix=API_PREFIX)
     app.include_router(progression.router, prefix=API_PREFIX)
     app.include_router(planning.router, prefix=API_PREFIX)
     app.include_router(corrections.router, prefix=API_PREFIX)
+    app.include_router(exercises.router, prefix=API_PREFIX)
+    app.include_router(logs.router, prefix=API_PREFIX)
     _register_diagnostic_routes(app)
     _assert_all_routes_authenticated(app)
     assert_health_routes(app)

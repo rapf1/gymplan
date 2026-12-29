@@ -196,5 +196,6 @@ def test_real_health_routes_are_actually_detected():
         "/v1/screenings/current",
         "/v1/profile",
         "/v1/corrections/evaluate",
+        "/v1/plans/current",
     ):
         assert expected in seen, f"guard tidak mendeteksi {expected}"

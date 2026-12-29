@@ -109,35 +109,35 @@
     "milestone": "M3",
     "description": "Katalog gerakan yang sudah diperiksa (FR-004)",
     "check": "python -m pytest tests/test_catalog.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-031",
     "milestone": "M3",
     "description": "Ganti gerakan dan filter cedera (FR-005, FR-113)",
     "check": "python -m pytest tests/test_substitute.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-032",
     "milestone": "M3",
     "description": "Lapor gejala dan nyeri (SAFE-011, SAFE-012, SAFE-015)",
     "check": "npm test -- symptoms",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-033",
     "milestone": "M3",
     "description": "Catat set dan sinkron (FR-006, FR-117, NFR-002, NFR-003)",
     "check": "python -m pytest tests/test_sync.py && npm test -- offline",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-034",
     "milestone": "M3",
     "description": "Atur ulang rencana (FR-010)",
     "check": "python -m pytest tests/test_reorganize.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-040",

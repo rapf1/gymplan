@@ -152,3 +152,14 @@ def test_clearance_requires_age_and_consent(fresh_db):
     assert r.status_code == 403, r.text
     assert r.json()["error"]["code"] == "STATUS_BLOCKED"
     assert _count(dsn, "clearances") == 0
+
+
+def test_current_plan_requires_age_and_consent(fresh_db):
+    """GET /v1/plans/current exposes training plan data and must be gated."""
+    user_id = uuid.uuid4()
+    client = _client(fresh_db.dsn)
+    auth = {"Authorization": f"Bearer {_token(user_id)}"}
+
+    r = client.get("/v1/plans/current", headers=auth)
+    assert r.status_code == 403, r.text
+    assert r.json()["error"]["code"] == "STATUS_BLOCKED"

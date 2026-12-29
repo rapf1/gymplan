@@ -77,6 +77,7 @@ def _route_dependency_names(route) -> set[str]:
 # Health tables live in one place so the guard and the docs cannot drift.
 HEALTH_TABLES = (
     "screenings", "clearances", "profiles", "injuries", "body_metrics",
+    "plans", "plan_sessions", "plan_items",
     "workout_sessions", "workout_logs", "nutrition_targets", "meal_plans",
     "adherence_reports", "adverse_events",
 )
@@ -200,7 +201,7 @@ def _touches_health_table(endpoint, *, seen: set[str] | None = None) -> bool:
     module = inspect.getmodule(endpoint)
 
     for name in _called_names(source):
-        if name in {"execute", "fetchone", "fetchall", "commit"}:
+        if name in {"execute", "fetchone", "fetchall", "commit"} or name in GATE_NAMES:
             continue
         helper = _resolve_helper(endpoint, module, name)
         if helper is None:

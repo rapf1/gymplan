@@ -13,7 +13,7 @@ RESCREEN_GAP_DAYS = 90  # SAFE-004
 
 
 def today_utc() -> dt.date:
-    return dt.date.today()
+    return dt.datetime.now(dt.timezone.utc).date()
 
 
 def add_years(day: dt.date, years: int) -> dt.date:

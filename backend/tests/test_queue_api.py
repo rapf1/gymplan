@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
-SECRET = b"queue-api-secret-0123456789abcd"
+SECRET = b"queue-api-secret-0123456789abcdef"
 KID = "test"
 NOW = int(time.time())
 PINNED_TODAY = dt.date(2026, 12, 29)

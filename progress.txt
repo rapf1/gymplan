@@ -223,3 +223,66 @@ KLAIM REVIEWER YANG SAYA VERIFIKASI TIDAK BENAR (untuk catatan):
 
 Cek akhir: pytest -q -> 401 passed; ruff bersih.
 Audit independen: hanya 3 route tersisa, semuanya pengecualian sah (gerbang itu sendiri).
+
+--- M3 SELESAI (T-030..T-034) + PERBAIKAN PRA-M3 ---
+Perbaikan awal (temuan sebelum M3):
+- backend/app/api/gates.py: tambah plans, plan_sessions, plan_items ke HEALTH_TABLES;
+  lewati GATE_NAMES saat penelusuran helper AST agar route tidak lolos karena docstring gate.
+- backend/app/api/plans.py: pasang Depends(health_data_gate) di GET /v1/plans/current;
+  hapus _serialise() mati ("plan_session_min": RULE_VERSION and cap).
+- backend/tests/test_queue_api.py: naikkan HMAC test secret ke >=32 byte (0 PyJWT warning).
+
+T-030 (FR-004, API-08, TC-004, D-01):
+- GET /v1/exercises hanya mengembalikan baris reviewed_at IS NOT NULL, SQL terparameter,
+  filter muscle/equipment/level (alias 'quads' -> 'quadriceps'), paginasi limit/offset.
+- domain/exercises.py::safe_media_url memblokir free-exercise-db, skema selain https:// atau
+  relative path same-origin (menolak '//' dan '/\').
+- Cek: tests/test_catalog.py -> lulus.
+
+T-031 (FR-005, FR-113, API-09, API-10, TC-005):
+- Migrasi 0004_injuries_area_check.sql (+ rollback): CHECK 8 area PRD B di tabel injuries.
+- GET /v1/plan-items/{id}/substitutes (maks 5, urut abjad, filter pola/otot/alat/level/cedera 'nyeri').
+- PATCH /v1/plan-items/{id} memvalidasi aturan FR-004/FR-113 yang sama & mereset load_kg = NULL saat ganti gerakan.
+- POST /v1/plans kini memakai filter alat/level/cedera yang sama bila katalog berisi gerakan terperiksa.
+- Cek: tests/test_substitute.py -> lulus.
+
+T-032 (SAFE-011, SAFE-012, SAFE-015, API-20):
+- POST /v1/symptoms: 4 tanda bahaya menghentikan sesi, menahan latihan (tidak pernah menurunkan 'nonaktif'),
+  mengembalikan 112/119; nyeri sendi >=4 menghentikan gerakan & menandai area 'nyeri' (201);
+  nyeri ringan <4 mengembalikan 200 dengan recorded=false (tidak menulis baris).
+- UI frontend/src/components/Symptoms/SymptomsPanel.tsx: bekerja luring, tautan tel:112 / tel:119,
+  simpan antrean sebelum fetch (tahan tab ditutup), flush saat online/mount/tombol kirim ulang,
+  validasi input kosong + aria-invalid/aria-describedby, persist sessionStopped/blockedAreas di App.tsx.
+- Cek: tests/test_symptoms.py & npm test -- symptoms -> lulus.
+
+T-033 (FR-006, FR-108, FR-117, NFR-002, NFR-003, API-11, TC-006):
+- Ambiguitas API-11 ditegaskan: `accepted` dan `duplicates` menghitung jumlah SET (baris workout_logs).
+- POST /v1/logs/sync: idempoten atomik via (user_id, client_id) & (workout_session_id, client_id);
+  client_id yang dipakai ulang dengan isi berbeda mengembalikan error IDEMPOTENCY_KEY_REUSED tanpa menimpa.
+  performed_at wajib berzona waktu.
+- app/engine/training.py::progress(): perbaiki beban 0 (bodyweight, FR-108) agar tidak ZeroDivisionError.
+- UI frontend/src/components/OfflineLog/OfflineSetLogger.tsx: simpan luring + pulih saat remount,
+  re-read queue setelah await fetch (anti race overwrite), flush saat mount/online,
+  step="0.1", cek input kosong, setNo per sesi, header Bearer opsional via getAuthToken.
+- Cek: tests/test_sync.py & npm test -- offline -> lulus.
+
+T-034 (FR-010, FR-115, API-15, TC-010):
+- POST /v1/plans/reorganize: lock baris profiles (FOR UPDATE) anti race one_active_plan,
+  hitung gap_days memakai rescreening.today_utc() (UTC penuh), jeda 14-27 hari -> 90%,
+  >=28 hari -> 80% + reset volume ke base sets, rebuild split saat jumlah hari latihan berubah,
+  guard nilai load_steps (bool/non-numeric/NaN). Rencana lama diarsipkan.
+- Cek: tests/test_reorganize.py -> lulus.
+
+Verifikasi akhir M3:
+- Backend: ruff bersih, pytest -> 423 passed, 0 warnings.
+- Frontend: eslint bersih, vitest -> 12 passed, tsc -b && vite build -> exit 0.
+- Mutation check (mut_m3.py): 11/11 CAUGHT.
+- Static security scan: bersih.
+- Reviewer independen 2 putaran: semua temuan logic_errors & security_concerns ditutup
+  (termasuk protocol-relative '//' di safe_media_url).
+- Debt/saran minor dicatat untuk task berikutnya:
+  * flushPending(): karantina error 400/422 agar tidak head-of-line block.
+  * getAuthToken disimpan di ref agar tidak memicu ulang effect bila caller kirim arrow inline.
+  * Samakan field 'pattern' di respons reorganize_plan() baik rebuild maupun tidak.
+  * Integrasi UI dengan auth token Supabase saat task layar/login penuh.
+  * T-004 tetap passes: false sampai user konfirmasi run Actions ci-proves-red MERAH di GitHub.

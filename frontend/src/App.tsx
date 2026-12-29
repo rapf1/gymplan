@@ -1,4 +1,54 @@
+import { useState } from 'react'
+import { OfflineSetLogger } from './components/OfflineLog/OfflineSetLogger'
+import { SymptomsPanel, type InjuryArea } from './components/Symptoms/SymptomsPanel'
+
+const STOP_KEY = 'gymplan.session_stopped'
+const BLOCKED_KEY = 'gymplan.blocked_areas'
+
+function readStopped(): boolean {
+  try {
+    return window.localStorage.getItem(STOP_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function readBlocked(): InjuryArea[] {
+  try {
+    const raw = window.localStorage.getItem(BLOCKED_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? (parsed as InjuryArea[]) : []
+  } catch {
+    return []
+  }
+}
+
 export default function App() {
+  const [sessionStopped, setSessionStopped] = useState<boolean>(() => readStopped())
+  const [blockedAreas, setBlockedAreas] = useState<InjuryArea[]>(() => readBlocked())
+
+  function handleStopSession() {
+    setSessionStopped(true)
+    try {
+      window.localStorage.setItem(STOP_KEY, '1')
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }
+
+  function handleStopExercise(area: InjuryArea) {
+    setBlockedAreas((prev) => {
+      if (prev.includes(area)) return prev
+      const next = [...prev, area]
+      try {
+        window.localStorage.setItem(BLOCKED_KEY, JSON.stringify(next))
+      } catch {
+        // Ignore storage restrictions.
+      }
+      return next
+    })
+  }
+
   return (
     <main className="app">
       <h1 className="app__title">GymPlan</h1>
@@ -19,16 +69,22 @@ export default function App() {
         </div>
       </section>
 
-      <p className="announcement">
-        Kerangka aplikasi siap. Layar fitur dikerjakan di task berikutnya.
-      </p>
+      <OfflineSetLogger
+        exerciseId="goblet_squat"
+        exerciseName="Goblet Squat"
+        disabled={sessionStopped}
+      />
 
-      <h2 className="app__lede">Yang sudah ada</h2>
-      <ol className="app__steps">
-        <li>Tema terang dan gelap, warna aksen hijau tua.</li>
-        <li>Target sentuh tombol minimal 48 px.</li>
-        <li>Aplikasi bisa dipasang di layar utama (PWA).</li>
-      </ol>
+      {blockedAreas.length > 0 && (
+        <p role="status" className="announcement">
+          Area nyeri aktif tercatat: {blockedAreas.join(', ')}. Gerakan pada area ini dihentikan.
+        </p>
+      )}
+
+      <SymptomsPanel
+        onStopSession={handleStopSession}
+        onStopExercise={handleStopExercise}
+      />
 
       {/* Single control so the 48px touch target (NFR-007) is exercised in tests. */}
       <button type="button" className="button button--primary" disabled>

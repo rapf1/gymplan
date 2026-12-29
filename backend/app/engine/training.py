@@ -91,8 +91,11 @@ def floor_step(load: float, step: float) -> float:
 
 
 def progress(load, step, reps, rirs, high, rir_min, current_high):
-    """Progresi ganda (FR-107). Balikin (beban, batas_atas_repetisi)."""
+    """Progresi ganda (FR-107, FR-108). Balikin (beban, batas_atas_repetisi)."""
     if all(r >= current_high for r in reps) and all(x >= rir_min for x in rirs):
+        if load == 0:
+            # FR-108: bodyweight progresses reps up to high + 5 (no divide by zero).
+            return load, min(high + 5, current_high + 5)
         if step / load <= 0.10 or current_high >= high + 5:
             return load + step, high
         return load, high + 5
