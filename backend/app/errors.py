@@ -44,11 +44,18 @@ def error_response(status: int, code: str, message: str, field: str | None = Non
 
 
 def _first_field(errors: list[dict]) -> str | None:
-    """Name the offending input without echoing the submitted value."""
+    """Name the offending top-level input without echoing the submitted value.
+
+    Pydantic points at the deepest element ("equipment.0", or
+    "injuries.0.area"), but the client highlights a form field, so the reported
+    name is the first level under ``body``. That keeps ``injuries`` and
+    ``equipment`` stable no matter how deeply the error sits, and never leaks a
+    list index or a nested key.
+    """
     for err in errors:
         loc = [part for part in err.get("loc", []) if part != "body"]
         if loc:
-            return str(loc[-1])
+            return str(loc[0])
     return None
 
 

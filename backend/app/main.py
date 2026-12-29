@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.api import consents, health, me
+from app.api import age, consents, health, me, profile, screenings
 from app.auth.deps import current_user_id
 from app.config import Settings, load_settings
 from app.errors import (
@@ -66,6 +66,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(me.router, prefix=API_PREFIX)
     app.include_router(consents.router, prefix=API_PREFIX)
+    app.include_router(age.router, prefix=API_PREFIX)
+    app.include_router(screenings.router, prefix=API_PREFIX)
+    app.include_router(profile.router, prefix=API_PREFIX)
     _register_diagnostic_routes(app)
     _assert_all_routes_authenticated(app)
     return app

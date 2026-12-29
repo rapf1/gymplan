@@ -19,3 +19,28 @@ NFR-014: ConsentIn pakai extra="forbid", jadi user_id di body DITOLAK 400, bukan
 UTANG: PDP-004 menuntut waktu PENCABUTAN, tapi PRD I4 tidak punya endpoint pencabutan (hanya API-01 POST).
   Kolom withdrawn_at sudah dipakai gerbang dan sudah diuji via SQL langsung. Dicatat untuk T-052.
 KODE 403: dipakai STATUS_BLOCKED yang sudah ada di PRD I7, bukan kode baru CONSENT_REQUIRED.
+
+--- M1 SELESAI (T-012, T-013, T-014, T-015) ---
+T-012 SAFE-001: POST /v1/age-check. 6 test. Mutation 6/6 CAUGHT (MIN/MAX dibuka, rentang jadi <,
+  ulang tahun diabaikan, usia ditolak tetap menyimpan baris, tanggal masa depan lolos).
+  Tanggal lahir di-inject lewat today_utc() supaya batas 19/60 tidak ikut jam mesin.
+T-013 FR-002/SAFE-002: POST /v1/screenings + /v1/screenings/current + /v1/plans (gerbang 403).
+  22 test (UT-08..UT-12, TC-002). Tabel PRD C1 ditranskripsi baris per baris ke app/domain/screening.py.
+  Mutation 9/9 CAUGHT. 'tidak ingin menjawab' dihitung 'ya' (PRD C1).
+T-014 SAFE-003/004: POST /v1/clearances. 10 test. Mutation 11/11 (gabung M1).
+  Kedaluwarsa 12 bulan DIHITUNG ULANG saat baca, bukan ditulis ulang, jadi baris basi
+  tidak bisa terus membuka akses. 29 Feb di-clamp ke 28 Feb.
+T-015 PRD B: PUT/GET /v1/profile. 24 test. Semua rentang Bagian B ditegakkan dan menyebut nama field.
+  PUT mengganti penuh daftar cedera (bukan menambah).
+
+TEMUAN/AMBIGUITAS PRD yang perlu diketahui:
+1. SAFE-004 menyebut "ulang tiap 12 bulan, setelah jeda >90 hari". Kedua syarat saling menutupi:
+   setahun = 365 hari > 90, jadi aturan 12 bulan TIDAK PERNAH jadi pemicu tunggal. Saya pakai
+   aturan 90 hari (lebih ketat, sesuai semangat SAFE-002). Test mencatat ini eksplisit.
+2. errors._first_field sekarang mengembalikan level PERTAMA di bawah body (mis. 'injuries',
+   bukan 'area' atau 'equipment.0'), supaya klien bisa menandai field form. Perilaku ini
+   berlaku untuk semua endpoint dan sudah ikut diuji.
+3. /v1/plans sengaja menjawab 422 NO_FEASIBLE_PLAN "penyusun belum tersedia" sampai T-021;
+   gerbang 403 (TC-002) sudah nyata di URL aslinya, bukan di test double.
+
+Cek: pytest -q -> 294 passed; ruff bersih; mutation gabungan M1 17/17 CAUGHT.

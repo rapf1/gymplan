@@ -46,28 +46,28 @@
     "milestone": "M1",
     "description": "Cek usia tanpa simpan data kalau ditolak (SAFE-001)",
     "check": "python -m pytest tests/test_age.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-013",
     "milestone": "M1",
     "description": "Skrining Q1–Q10 dan status akses (FR-002, SAFE-002)",
     "check": "python -m pytest tests/test_screening.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-014",
     "milestone": "M1",
     "description": "Izin tenaga kesehatan dan skrining ulang (SAFE-003, SAFE-004)",
     "check": "python -m pytest tests/test_clearance.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-015",
     "milestone": "M1",
     "description": "Onboarding dan profil (PRD bagian B)",
     "check": "python -m pytest tests/test_profile.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-020",
