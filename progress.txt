@@ -616,3 +616,24 @@ Tetap jujur (TIDAK dapat dan TIDAK boleh dipalsukan AI):
 - Tanda tangan/persetujuan asli ahli klinis, komite etik (ETH-001), izin tertulis TKPI (DEP-003),
   ilustrasi gerakan asli (D-01), survei harga lapangan nyata, tinjauan hukum UU 27/2022 &
   PP 33/2026 (DEP-005), serta kredensial live Supabase/Postgres produksi.
+
+--- POLESAN UI/UX DENGAN UI-UX-PRO-MAX-SKILL ---
+- Diterapkan berdasarkan ui-ux-pro-max-skill (minimalism-and-swiss-style, safe areas, compact
+  nowrap badges, prefers-reduced-motion, tabular numerals, non-color indicators) sambil tetap
+  mengunci aksen hijau tunggal #1F6F50 (merah #B3261E hanya bahaya/hapus) per docs/DESIGN.md.
+- design-system/gymplan/MASTER.md disimpan sebagai acuan sistem desain GymPlan.
+- Duplikasi CSS di frontend/src/styles/global.css dibersihkan total menjadi 1 berkas rapi.
+- Komponen baru:
+  * frontend/src/components/Icons.tsx (ikon SVG outline konsisten 20px stroke 2, tanpa emoji)
+  * frontend/src/components/RestTimer/RestTimer.tsx (ring SVG fill="none" eksplisit, preset 4 kolom, getar opsional)
+- OfflineSetLogger: stat grid (Total set/Volume/Tertunda), stepper satu tangan 48px tanpa spinner
+  bawaan browser (bebas clipping di 320px/360px/390px), badge status tersinkron/tertunda.
+- Seluruh panel (Today/Plan/Meal/Progress/Profile/Symptoms/Explain) memakai header ikon seragam.
+- SymptomsPanel: tombol tanda bahaya 112/119 ditata full-width stack agar mudah ditekan saat darurat,
+  ditambah teks panduan skala nyeri 0-3 vs 4-10.
+- Verifikasi: eslint bersih, vitest 29 passed (7 file), tsc -b && vite build exit 0,
+  Playwright Chromium nyata:
+  * 0 overflow di 375x812, 360x780, 320x640, landscape 780x360, zoom 200%
+  * 0 tombol <48px, 0 badge wrap, 0 console/page error
+  * Kontras light: panel 17.49, muted 7.63, primary 6.09, secondary 16.74
+  * Kontras dark: panel 16.98, muted 11.95, primary 10.01, secondary 14.05

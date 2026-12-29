@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { IconMeal } from '../Icons'
 
 interface MealItem {
   name_id: string
@@ -60,9 +61,17 @@ export function MealPanel({ apiBase = '/v1', getAuthToken, hidden = false }: Mea
 
   return (
     <section className="panel" aria-labelledby="makan-heading">
-      <h2 id="makan-heading" className="panel__title">
-        Makan harian
-      </h2>
+      <div className="panel__header">
+        <span className="panel__icon" aria-hidden="true">
+          <IconMeal />
+        </span>
+        <div>
+          <h2 id="makan-heading" className="panel__title">
+            Makan harian
+          </h2>
+          <p className="panel__hint">Menu menyesuaikan alergi, pola makan, dan anggaran lokal.</p>
+        </div>
+      </div>
       {error && (
         <div role="alert" className="alert-box alert-box--danger">
           <p className="alert-box__text">{error}</p>

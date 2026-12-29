@@ -5,6 +5,7 @@ import { OnboardingFlow } from './Onboarding/OnboardingFlow'
 import { PlanPanel } from './Plan/PlanPanel'
 import { ProfilePanel } from './Profile/ProfilePanel'
 import { ProgressPanel } from './Progress/ProgressPanel'
+import { RestTimer } from './RestTimer/RestTimer'
 
 describe('Interactive SCR-01..SCR-14 screens', () => {
   beforeEach(() => {
@@ -97,5 +98,14 @@ describe('Interactive SCR-01..SCR-14 screens', () => {
     rerender(<ProfilePanel signedIn={true} onAuthToken={onAuthToken} />)
     fireEvent.click(screen.getByRole('button', { name: 'Keluar akun' }))
     expect(onAuthToken).toHaveBeenCalledWith(null)
+  })
+
+  it('switches RestTimer presets and toggles run state', () => {
+    render(<RestTimer />)
+    expect(screen.getByText('1:30')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '150 dtk' }))
+    expect(screen.getByText('2:30')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mulai' }))
+    expect(screen.getByRole('button', { name: 'Jeda' })).toBeInTheDocument()
   })
 })

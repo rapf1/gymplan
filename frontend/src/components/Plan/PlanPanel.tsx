@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { IconPlan } from '../Icons'
 
 interface PlanItem {
   id?: string
@@ -117,9 +118,17 @@ export function PlanPanel({ apiBase = '/v1', getAuthToken }: PlanPanelProps) {
 
   return (
     <section className="panel" aria-labelledby="rencana-heading">
-      <h2 id="rencana-heading" className="panel__title">
-        Rencana latihan
-      </h2>
+      <div className="panel__header">
+        <span className="panel__icon" aria-hidden="true">
+          <IconPlan />
+        </span>
+        <div>
+          <h2 id="rencana-heading" className="panel__title">
+            Rencana latihan
+          </h2>
+          <p className="panel__hint">Antrean sesi, volume per otot, dan ganti gerakan.</p>
+        </div>
+      </div>
 
       {error && (
         <div role="alert" className="alert-box alert-box--danger">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 import { idbSet } from '../../lib/offlineStore'
+import { IconToday } from '../Icons'
 
 export interface QueuedSet {
   sessionClientId: string
@@ -228,12 +229,52 @@ export function OfflineSetLogger({
   }
 
   const pendingCount = sets.filter((s) => !s.synced).length
+  const totalVolume = Math.round(
+    sets.reduce((acc, s) => acc + s.loadKg * s.reps, 0) * 10,
+  ) / 10
+
+  function stepValue(
+    current: string,
+    delta: number,
+    min: number,
+    max: number,
+    decimals: number,
+    setter: (val: string) => void,
+  ) {
+    const base = Number(current)
+    const safe = Number.isFinite(base) ? base : min
+    const next = Math.min(max, Math.max(min, safe + delta))
+    setter(decimals > 0 ? String(Number(next.toFixed(decimals))) : String(Math.round(next)))
+  }
 
   return (
     <section className="panel" aria-labelledby="logger-heading">
-      <h2 id="logger-heading" className="panel__title">
-        Catat set — {exerciseName}
-      </h2>
+      <div className="panel__header">
+        <span className="panel__icon" aria-hidden="true">
+          <IconToday />
+        </span>
+        <div>
+          <h2 id="logger-heading" className="panel__title">
+            Catat set — {exerciseName}
+          </h2>
+          <p className="panel__hint">Target awal 3 × 8–12 · RIR 2–3 · simpan luring otomatis.</p>
+        </div>
+      </div>
+
+      <div className="stat-grid" aria-label="Ringkasan sesi">
+        <div className="stat-card">
+          <span className="stat-card__value">{sets.length}</span>
+          <span className="stat-card__label">Total set</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-card__value">{totalVolume}</span>
+          <span className="stat-card__label">Volume (kg)</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-card__value">{pendingCount}</span>
+          <span className="stat-card__label">Tertunda</span>
+        </div>
+      </div>
 
       {error && (
         <div id="logger-error" role="alert" className="alert-box alert-box--danger">
@@ -242,14 +283,23 @@ export function OfflineSetLogger({
       )}
 
       <form className="stack" noValidate onSubmit={(e) => void handleSubmit(e)}>
-        <div className="button-grid">
-          <div className="field">
-            <label htmlFor="log-load" className="field__label">
-              Beban (kg)
-            </label>
+        <div className="field">
+          <label htmlFor="log-load" className="field__label">
+            Beban (kg)
+          </label>
+          <div className="stepper">
+            <button
+              type="button"
+              className="button stepper__btn"
+              disabled={disabled}
+              aria-label="Kurangi berat 2 kg"
+              onClick={() => stepValue(loadInput, -2, 0, 500, 1, setLoadInput)}
+            >
+              −
+            </button>
             <input
               id="log-load"
-              className="input"
+              className="input stepper__input"
               type="number"
               min={0}
               max={500}
@@ -261,55 +311,106 @@ export function OfflineSetLogger({
               value={loadInput}
               onChange={(e) => setLoadInput(e.target.value)}
             />
+            <button
+              type="button"
+              className="button stepper__btn"
+              disabled={disabled}
+              aria-label="Tambah berat 2 kg"
+              onClick={() => stepValue(loadInput, 2, 0, 500, 1, setLoadInput)}
+            >
+              +
+            </button>
           </div>
+        </div>
 
+        <div className="stack">
           <div className="field">
             <label htmlFor="log-reps" className="field__label">
               Repetisi
             </label>
-            <input
-              id="log-reps"
-              className="input"
-              type="number"
-              min={1}
-              max={100}
-              step="1"
-              inputMode="numeric"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'logger-error' : undefined}
-              disabled={disabled}
-              value={repsInput}
-              onChange={(e) => setRepsInput(e.target.value)}
-            />
+            <div className="stepper">
+              <button
+                type="button"
+                className="button stepper__btn"
+                disabled={disabled}
+                aria-label="Kurangi repetisi"
+                onClick={() => stepValue(repsInput, -1, 1, 100, 0, setRepsInput)}
+              >
+                −
+              </button>
+              <input
+                id="log-reps"
+                className="input stepper__input"
+                type="number"
+                min={1}
+                max={100}
+                step="1"
+                inputMode="numeric"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'logger-error' : undefined}
+                disabled={disabled}
+                value={repsInput}
+                onChange={(e) => setRepsInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="button stepper__btn"
+                disabled={disabled}
+                aria-label="Tambah repetisi"
+                onClick={() => stepValue(repsInput, 1, 1, 100, 0, setRepsInput)}
+              >
+                +
+              </button>
+            </div>
           </div>
 
           <div className="field">
             <label htmlFor="log-rir" className="field__label">
               RIR (sisa repetisi)
             </label>
-            <input
-              id="log-rir"
-              className="input"
-              type="number"
-              min={0}
-              max={10}
-              step="1"
-              inputMode="numeric"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'logger-error' : undefined}
-              disabled={disabled}
-              value={rirInput}
-              onChange={(e) => setRirInput(e.target.value)}
-            />
+            <div className="stepper">
+              <button
+                type="button"
+                className="button stepper__btn"
+                disabled={disabled}
+                aria-label="Kurangi sisa rep"
+                onClick={() => stepValue(rirInput, -1, 0, 10, 0, setRirInput)}
+              >
+                −
+              </button>
+              <input
+                id="log-rir"
+                className="input stepper__input"
+                type="number"
+                min={0}
+                max={10}
+                step="1"
+                inputMode="numeric"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'logger-error' : undefined}
+                disabled={disabled}
+                value={rirInput}
+                onChange={(e) => setRirInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="button stepper__btn"
+                disabled={disabled}
+                aria-label="Tambah sisa rep"
+                onClick={() => stepValue(rirInput, 1, 0, 10, 0, setRirInput)}
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="button-grid">
+        <div className="button-grid--2col">
           <button type="submit" className="button button--primary" disabled={disabled}>
             Simpan set
           </button>
           <button type="button" className="button" onClick={() => void syncPending()}>
-            Sinkron sekarang ({pendingCount})
+            Sinkron ({pendingCount})
           </button>
         </div>
       </form>
@@ -324,10 +425,12 @@ export function OfflineSetLogger({
         <ul className="log-list" aria-label="Riwayat set sesi ini">
           {sets.map((s) => (
             <li key={s.clientId} className="log-list__item">
-              <span>
-                Set {s.setNo} · <strong className="figure">{s.loadKg} kg</strong> × {s.reps} rep (RIR {s.rir})
-              </span>
-              <span className="alert-box__meta">
+              <div>
+                <span className="set-num">Set {s.setNo}</span>{' '}
+                <strong className="figure">{s.loadKg} kg</strong> × {s.reps} rep{' '}
+                <span className="alert-box__meta">(RIR {s.rir})</span>
+              </div>
+              <span className={`badge${s.synced ? ' badge--ok' : ' badge--pending'}`}>
                 {s.synced ? 'Tersinkron' : 'Belum tersinkron'}
               </span>
             </li>

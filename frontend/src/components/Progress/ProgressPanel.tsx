@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { IconProgress } from '../Icons'
 
 interface WeightPoint {
   measured_on: string
@@ -88,9 +89,17 @@ export function ProgressPanel({
 
   return (
     <section className="panel" aria-labelledby="progres-heading">
-      <h2 id="progres-heading" className="panel__title">
-        Progres
-      </h2>
+      <div className="panel__header">
+        <span className="panel__icon" aria-hidden="true">
+          <IconProgress />
+        </span>
+        <div>
+          <h2 id="progres-heading" className="panel__title">
+            Progres
+          </h2>
+          <p className="panel__hint">Pantau tren berat 7 hari dan kepatuhan target harian.</p>
+        </div>
+      </div>
       {error && (
         <div role="alert" className="alert-box alert-box--danger">
           <p className="alert-box__text">{error}</p>

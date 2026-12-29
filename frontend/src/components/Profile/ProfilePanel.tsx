@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiRequest } from '../../lib/api'
 import { AuthPanel } from '../Auth/AuthPanel'
+import { IconProfile } from '../Icons'
 
 interface ConsentRecord {
   id: string
@@ -116,9 +117,17 @@ export function ProfilePanel({
 
   return (
     <section className="panel" aria-labelledby="profil-heading">
-      <h2 id="profil-heading" className="panel__title">
-        Profil dan privasi
-      </h2>
+      <div className="panel__header">
+        <span className="panel__icon" aria-hidden="true">
+          <IconProfile />
+        </span>
+        <div>
+          <h2 id="profil-heading" className="panel__title">
+            Profil dan privasi
+          </h2>
+          <p className="panel__hint">Kelola akun, persetujuan, ekspor data, dan hak keberatan.</p>
+        </div>
+      </div>
       {error && (
         <div role="alert" className="alert-box alert-box--danger">
           <p className="alert-box__text">{error}</p>

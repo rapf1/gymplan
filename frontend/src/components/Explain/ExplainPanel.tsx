@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { IconInfo } from '../Icons'
 
 export interface ExplainEntry {
   item: string
@@ -77,12 +78,19 @@ export function ExplainPanel({ apiBase = '/v1', getAuthToken }: ExplainPanelProp
 
   return (
     <section className="panel" aria-labelledby="explain-heading">
-      <h2 id="explain-heading" className="panel__title">
-        Asal angka target
-      </h2>
-      <p className="panel__hint">
-        Lihat rumus, label bukti, sumber, dan keterbatasan setiap target Anda.
-      </p>
+      <div className="panel__header">
+        <span className="panel__icon" aria-hidden="true">
+          <IconInfo />
+        </span>
+        <div>
+          <h2 id="explain-heading" className="panel__title">
+            Asal angka target
+          </h2>
+          <p className="panel__hint">
+            Lihat rumus, label bukti, sumber, dan keterbatasan setiap target Anda.
+          </p>
+        </div>
+      </div>
 
       <button
         type="button"

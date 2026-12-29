@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 import { idbSet } from '../../lib/offlineStore'
+import { IconAlert } from '../Icons'
 
 export type RedFlagSymptom =
   | 'nyeri_dada'
@@ -316,12 +317,19 @@ export function SymptomsPanel({
 
   return (
     <section className="panel" aria-labelledby="symptoms-heading">
-      <h2 id="symptoms-heading" className="panel__title">
-        Lapor gejala atau nyeri
-      </h2>
-      <p className="panel__hint">
-        Berjalan bahkan tanpa koneksi internet. Keselamatan selalu didahulukan.
-      </p>
+      <div className="panel__header">
+        <span className="panel__icon panel__icon--danger" aria-hidden="true">
+          <IconAlert />
+        </span>
+        <div>
+          <h2 id="symptoms-heading" className="panel__title">
+            Lapor gejala atau nyeri
+          </h2>
+          <p className="panel__hint">
+            Berjalan bahkan tanpa koneksi internet. Keselamatan selalu didahulukan.
+          </p>
+        </div>
+      </div>
 
       {alertState && (alertState.kind === 'emergency' || alertState.kind === 'joint_stop') && (
         <div role="alert" className="alert-box alert-box--danger">
@@ -366,9 +374,9 @@ export function SymptomsPanel({
         </button>
       )}
 
-      <fieldset className="fieldset">
+      <fieldset className="fieldset fieldset--danger">
         <legend className="fieldset__legend">Tanda bahaya — hentikan sesi (112 / 119)</legend>
-        <div className="button-grid">
+        <div className="stack">
           {RED_FLAGS.map((item) => (
             <button
               key={item.id}
@@ -414,10 +422,15 @@ export function SymptomsPanel({
             step={1}
             inputMode="numeric"
             aria-invalid={alertState?.kind === 'error'}
-            aria-describedby={alertState?.kind === 'error' ? 'symptom-error' : undefined}
+            aria-describedby={
+              alertState?.kind === 'error' ? 'symptom-error symptom-scale-hint' : 'symptom-scale-hint'
+            }
             value={score}
             onChange={(e) => setScore(e.target.value)}
           />
+          <p id="symptom-scale-hint" className="field__hint">
+            Skala 0–3: nyeri ringan (pantau). Skala 4–10: gerakan langsung dihentikan.
+          </p>
         </div>
 
         <button type="submit" className="button">

@@ -123,6 +123,7 @@ describe('SymptomsPanel (SAFE-011, SAFE-012, SAFE-015)', () => {
 
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('button', { name: /kirim ulang laporan gejala/i })).toBeNull()
       expect(JSON.parse(window.localStorage.getItem('gymplan.pending_symptoms') || '[]')).toHaveLength(0)
     })
   })
