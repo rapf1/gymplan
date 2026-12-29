@@ -46,17 +46,23 @@ jobs:
 
       - name: Put PostgreSQL bin on PATH
         run: |
-          PG_BIN="$(find /usr/lib/postgresql -maxdepth 2 -type f -name initdb -printf '%h\n' | sort -V | tail -n 1)"
-          test -n "$PG_BIN" && test -x "$PG_BIN/initdb"
+          PG_BIN="$(find /usr/lib/postgresql -maxdepth 4 -xtype f -name initdb -printf '%h\n' 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$PG_BIN" ] && command -v initdb >/dev/null 2>&1; then
+            PG_BIN="$(dirname "$(command -v initdb)")"
+          fi
+          test -n "$PG_BIN" && test -x "$PG_BIN/initdb" && test -x "$PG_BIN/pg_ctl"
           echo "Using $PG_BIN"
+          "$PG_BIN/initdb" --version
+          "$PG_BIN/pg_ctl" --version
           echo "$PG_BIN" >> "$GITHUB_PATH"
 
       # Fail here with a clear message rather than deep inside a test.
-      # initdb refuses to run as root; GitHub's Linux runner user is non-root.
       - name: Verify initdb/pg_ctl are usable
         run: |
+          which initdb pg_ctl
           initdb --version
           pg_ctl --version
+          id
           test "$(id -u)" -ne 0
 
       - name: Set up Python
