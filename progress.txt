@@ -286,3 +286,41 @@ Verifikasi akhir M3:
   * Samakan field 'pattern' di respons reorganize_plan() baik rebuild maupun tidak.
   * Integrasi UI dengan auth token Supabase saat task layar/login penuh.
   * T-004 tetap passes: false sampai user konfirmasi run Actions ci-proves-red MERAH di GitHub.
+
+--- M4 SELESAI (T-040..T-042) ---
+T-040 (FR-009, FR-215, SAFE-014, API-14, TC-009, TC-015):
+- POST/GET /v1/body-metrics bergerbang health_data_gate.
+- Status gizi 'tersembunyi' menolak POST & GET dengan 403 STATUS_BLOCKED tanpa menyimpan baris (TC-009, SAFE-014).
+- Berat berbeda >5% dari rata-rata 7 hari mengembalikan 409 CONFIRM_REQUIRED (field: weight_kg)
+  sampai confirmed=true dikirim (TC-015, FR-215). Validasi masa depan, desimal 1 angka, rentang 35-250 kg.
+- Cek: tests/test_body.py -> 4 passed.
+
+T-041 (FR-208..FR-210):
+- app/domain/foods.py + GET /v1/foods (terautentikasi, SQL terparameter, paginasi limit/offset).
+- import_foods() menolak baris tanpa source atau license_note (DEP-003, tanpa data TKPI sebelum izin).
+- allergens NULL dipertahankan sebagai "tidak diketahui" (bukan []); alergi nyata mengecualikan NULL maupun
+  literal "tidak diketahui" serta alergen yang cocok; alergi 'lainnya' mematikan saran menu (FR-209).
+- Harga berusia >90 hari diberi label "harga lama" (FR-210).
+- Cek: tests/test_foods.py -> 3 passed.
+
+T-042 (FR-008, FR-211..FR-214, API-13, TC-008):
+- Migrasi 0005_m4_diet_and_timestamps.sql (+ rollback): CHECK profiles.diet_pattern ('bebas','vegetarian','vegan')
+  dan kolom created_at pada nutrition_targets & meal_plans.
+- app/domain/menu.py: solver DP deterministik tanpa optimasi linear; 3 kali makan (pokok + lauk + sayur,
+  kelipatan porsi 0,5, camilan opsional), energi ±10%, protein >=90%, urut harga lalu ID, shortfall_idr bila
+  anggaran kurang (FR-213). Optimasi _pareto_trim: 10 panggilan turun dari 872ms -> 38ms; TC-008 1.000 menu
+  lulus dalam ~3,9s tanpa pernah memilih udang atau lauk allergens NULL.
+- POST /v1/menus: bergerbang health_data_gate, blokir tanpa_target/tersembunyi (403 STATUS_BLOCKED, FR-214),
+  alergi 'lainnya' -> 422 NO_FEASIBLE_PLAN. Data uji sintetis saja.
+- Cek: tests/test_menu.py -> 4 passed.
+
+Verifikasi M4:
+- Backend: ruff bersih, pytest -> 434 passed, 0 warnings; pasca hardening literal "tidak diketahui" ->
+  tests/test_foods.py tests/test_menu.py -> 7 passed.
+- Mutation check (mut_m4.py): 8/8 CAUGHT.
+- Static security scan: bersih.
+- Catatan review: subagent reviewer independen terkena RESOURCE_EXHAUSTED (429) pada kuota API, sehingga
+  M4 diaudit mandiri baris-per-baris (bukan [verified]). Jalankan review independen retroaktif saat kuota pulih.
+- Debt minor tercatat: POST /v1/menus menyimpan nutrition_targets dengan correction_kcal = 0 (belum membaca
+  koreksi 2 mingguan yang tersimpan).
+- T-004 tetap passes: false sampai user konfirmasi run Actions ci-proves-red MERAH di GitHub.

@@ -18,12 +18,15 @@ from pydantic import BaseModel
 
 from app.api import (
     age,
+    body_metrics,
     consents,
     corrections,
     exercises,
+    foods,
     health,
     logs,
     me,
+    menus,
     nutrition,
     plan_items,
     planning,
@@ -82,8 +85,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(me.router, prefix=API_PREFIX)
+    app.include_router(menus.router, prefix=API_PREFIX)
     app.include_router(consents.router, prefix=API_PREFIX)
     app.include_router(age.router, prefix=API_PREFIX)
+    app.include_router(body_metrics.router, prefix=API_PREFIX)
     app.include_router(screenings.router, prefix=API_PREFIX)
     app.include_router(symptoms.router, prefix=API_PREFIX)
     app.include_router(profile.router, prefix=API_PREFIX)
@@ -94,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(planning.router, prefix=API_PREFIX)
     app.include_router(corrections.router, prefix=API_PREFIX)
     app.include_router(exercises.router, prefix=API_PREFIX)
+    app.include_router(foods.router, prefix=API_PREFIX)
     app.include_router(logs.router, prefix=API_PREFIX)
     _register_diagnostic_routes(app)
     _assert_all_routes_authenticated(app)

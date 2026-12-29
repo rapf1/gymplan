@@ -144,21 +144,21 @@
     "milestone": "M4",
     "description": "Log berat dan konfirmasi nilai janggal (FR-009, FR-215)",
     "check": "python -m pytest tests/test_body.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-041",
     "milestone": "M4",
     "description": "Data makanan, porsi, alergen, harga (FR-208 sampai FR-210)",
     "check": "python -m pytest tests/test_foods.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-042",
     "milestone": "M4",
     "description": "Menu sesuai target dan anggaran (FR-008, FR-211 sampai FR-214)",
     "check": "python -m pytest tests/test_menu.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-050",
