@@ -1,0 +1,8 @@
+# Frontend env
+node_modules/
+dist/
+*.local
+.env
+.env.*
+!.env.example
+coverage/

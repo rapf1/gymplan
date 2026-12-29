@@ -1,0 +1,45 @@
+/* GymPlan design tokens — mirrors docs/DESIGN.md "Arahan UI".
+   Skills must never override these values. Spacing is a 4px scale. */
+:root {
+  /* Brand */
+  --color-accent: #1f6f50; /* the only accent green (DESIGN) */
+  --color-accent-strong: #17543c;
+  --color-danger: #b3261e; /* danger & destructive actions only */
+
+  /* Surfaces (light) */
+  --color-bg: #ffffff;
+  --color-surface: #fafaf9;
+  --color-border: #d6d3d1;
+  --color-text: #1c1917;
+  --color-text-muted: #57534e;
+
+  /* Shape & space (4px scale) */
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Type */
+  --font-system:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-body: 16px; /* minimum body size (DESIGN) */
+  --text-figure: 24px; /* minimum for load & reps (DESIGN) */
+
+  /* Touch targets (NFR-007) */
+  --touch-min: 48px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #111827;
+    --color-surface: #1f2937;
+    --color-border: #374151;
+    --color-text: #f9fafb;
+    --color-text-muted: #cbd5e1;
+    --color-accent: #4ade9d;
+    --color-accent-strong: #86efac;
+  }
+}

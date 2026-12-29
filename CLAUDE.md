@@ -6,7 +6,13 @@ PWA perencana latihan beban dan makan untuk dewasa 19–60 tahun di Indonesia.
 - Test: python -m pytest -q
 - Test satu: python -m pytest tests/test_engine.py -k ut_01
 - Lint: ruff check .
-- Frontend: belum ada (task T-002 yang bikin)
+
+## Command frontend (jalanin dari folder frontend/)
+- Install: npm install
+- Lint: npm run lint
+- Test: npm test
+- Build: npm run build
+- Dev: npm run dev
 
 ## Konvensi
 - Semua angka kalori, makro, set, dan beban cuma boleh dihitung di backend/app/engine/.

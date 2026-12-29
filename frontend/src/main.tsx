@@ -1,0 +1,23 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import App from './App'
+import './styles/tokens.css'
+import './styles/global.css'
+
+const container = document.getElementById('root')
+if (!container) throw new Error('Elemen #root tidak ditemukan')
+
+createRoot(container).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+// Service worker: production only, so dev reloads are never served from cache.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Registration is best-effort; the app still works without it.
+    })
+  })
+}
