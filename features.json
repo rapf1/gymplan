@@ -39,7 +39,7 @@
     "milestone": "M1",
     "description": "Persetujuan terpisah (FR-001, PDP-001 sampai PDP-004)",
     "check": "python -m pytest tests/test_consent.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-012",

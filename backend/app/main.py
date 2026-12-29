@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.api import health, me
+from app.api import consents, health, me
 from app.auth.deps import current_user_id
 from app.config import Settings, load_settings
 from app.errors import (
@@ -65,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(me.router, prefix=API_PREFIX)
+    app.include_router(consents.router, prefix=API_PREFIX)
     _register_diagnostic_routes(app)
     _assert_all_routes_authenticated(app)
     return app
@@ -129,6 +130,17 @@ def _register_diagnostic_routes(app: FastAPI) -> None:
     ) -> dict[str, str]:
         # Deliberately ignores any user_id the caller tried to supply.
         return {"user_id": str(user_id), "path": request.url.path}
+
+    @app.post(f"{API_PREFIX}/_screening_probe")
+    def screening_probe(
+        _gate: None = Depends(consents.health_gate),  # noqa: B008
+    ) -> dict[str, bool]:
+        """Stand-in for POST /v1/screenings until T-013 builds the real one.
+
+        It exists only so the FR-001 gate can be exercised end to end; it
+        deliberately stores nothing. T-013 must reuse the same dependency.
+        """
+        return {"would_ask_health_questions": True}
 
 
 PUBLIC_ROUTES = {f"{API_PREFIX}/health"}  # API-21: the only unauthenticated route
