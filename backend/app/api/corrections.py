@@ -21,6 +21,7 @@ from app.api.consents import CurrentUser, database_url
 from app.api.gates import health_data_gate
 from app.db.session import user_transaction
 from app.domain.correction import evaluate_correction
+from app.domain.research import apply_arm_to_correction
 from app.errors import NOT_FOUND, STATUS_BLOCKED, ApiError
 
 router = APIRouter()
@@ -60,6 +61,12 @@ def evaluate(
             "order by created_at desc, id desc limit 1",
             (user_id,),
         ).fetchone()
+        arm_row = conn.execute(
+            "select arm from research_enrollments "
+            "where user_id = %s and withdrawn_at is null",
+            (user_id,),
+        ).fetchone()
+    arm = arm_row[0] if arm_row else None
 
     if profile is None:
         raise ApiError(404, NOT_FOUND, "Profil belum diisi.", None)
@@ -91,6 +98,16 @@ def evaluate(
         height_cm=float(height_cm),
         tdee_kcal=tdee,
     )
+    delta_kcal, reason = apply_arm_to_correction(arm, result.correction_kcal, result.reason)
+    if delta_kcal != result.correction_kcal:
+        # Static research arm suppresses routine FR-207 adjustment (PRD L3).
+        return {
+            "correction_kcal": 0,
+            "reason": reason,
+            "message": "Kelompok studi statis: koreksi energi rutin dinonaktifkan.",
+            "new_kcal": payload.current_kcal,
+            "deficit_active": result.deficit_active,
+        }
     return {
         "correction_kcal": result.correction_kcal,
         "reason": result.reason,

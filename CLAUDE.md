@@ -26,7 +26,7 @@ PWA perencana latihan beban dan makan untuk dewasa 19–60 tahun di Indonesia.
 ## Jebakan
 - Aturan SAFE-xxx menang atas target, preferensi, dan anggaran.
 - Angka di test_engine.py berasal dari PRD. Kalau test gagal, benerin kodenya, bukan angkanya.
-- Engine yang ada sekarang baru acuan: belum ada pemilihan gerakan, cedera, deload, serat, air.
+- Modul `backend/app/engine/` tetap Python murni; logika API/DB/penjadwalan berada di `app/domain/` dan `app/api/`.
 - Gambar free-exercise-db nggak boleh dipakai (asalnya nggak jelas).
 - Jangan log jawaban skrining, berat badan, atau token.
 - Tabel berisi data pengguna wajib RLS + force; identitas dari `app.user_id` (SET LOCAL dari JWT), bukan dari body.

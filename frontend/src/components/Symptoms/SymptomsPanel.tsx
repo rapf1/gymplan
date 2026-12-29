@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type RedFlagSymptom =
   | 'nyeri_dada'
@@ -78,7 +78,7 @@ async function sendSymptom(
   entry: PendingSymptom,
   apiBase: string,
   getAuthToken?: () => string | null,
-): Promise<boolean> {
+): Promise<'ok' | 'retry' | 'reject'> {
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     const token = getAuthToken?.()
@@ -94,9 +94,11 @@ async function sendSymptom(
       headers,
       body: JSON.stringify(payload),
     })
-    return res.ok
+    if (res.ok) return 'ok'
+    if (res.status === 400 || res.status === 422) return 'reject'
+    return 'retry'
   } catch {
-    return false
+    return 'retry'
   }
 }
 
@@ -122,6 +124,10 @@ export function SymptomsPanel({
     detail: string
     syncNote?: string
   } | null>(null)
+  const authTokenRef = useRef(getAuthToken)
+  useEffect(() => {
+    authTokenRef.current = getAuthToken
+  }, [getAuthToken])
 
   const flushPending = useCallback(async () => {
     const queue = readPendingSymptoms()
@@ -129,25 +135,37 @@ export function SymptomsPanel({
       setPendingCount(0)
       return
     }
-    const sentOk = new Set<string>()
+    const removeIds = new Set<string>()
+    let droppedCount = 0
     for (const entry of queue) {
-      const ok = await sendSymptom(entry, apiBase, getAuthToken)
-      if (!ok) {
+      const outcome = await sendSymptom(entry, apiBase, authTokenRef.current)
+      if (outcome === 'retry') {
         break
       }
-      sentOk.add(entry.clientId)
+      removeIds.add(entry.clientId)
+      if (outcome === 'reject') {
+        droppedCount += 1
+      }
     }
     // Re-read after awaits so reports filed mid-flight are preserved.
     const latest = readPendingSymptoms()
-    const remaining = latest.filter((item) => !sentOk.has(item.clientId))
+    const remaining = latest.filter((item) => !removeIds.has(item.clientId))
     writePendingSymptoms(remaining)
     setPendingCount(remaining.length)
     if (remaining.length === 0) {
       setAlertState((prev) =>
-        prev ? { ...prev, syncNote: 'Semua laporan gejala berhasil disinkronkan.' } : prev,
+        prev
+          ? {
+            ...prev,
+            syncNote:
+              droppedCount > 0
+                ? 'Sebagian laporan tidak dapat diterima server dan telah dilewati.'
+                : 'Semua laporan gejala berhasil disinkronkan.',
+          }
+          : prev,
       )
     }
-  }, [apiBase, getAuthToken])
+  }, [apiBase])
 
   useEffect(() => {
     const onOnline = () => {
@@ -183,14 +201,16 @@ export function SymptomsPanel({
         'Latihan ditahan demi keselamatan Anda. Hubungi nomor darurat bila gejala berlanjut atau berat. GymPlan bukan pengganti tenaga kesehatan.',
       syncNote: 'Status sedang dikirim ke server…',
     })
-    const synced = await sendSymptom(entry, apiBase, getAuthToken)
-    if (!synced) {
+    const synced = await sendSymptom(entry, apiBase, authTokenRef.current)
+    if (synced !== 'ok') {
       setAlertState((prev) =>
         prev
           ? {
             ...prev,
             syncNote:
-              'Tidak ada koneksi — laporan disimpan di perangkat dan akan disinkronkan saat tersambung.',
+              synced === 'reject'
+                ? 'Laporan ditolak server. Periksa kembali data.'
+                : 'Tidak ada koneksi — laporan disimpan di perangkat dan akan disinkronkan saat tersambung.',
           }
           : prev,
       )
@@ -252,8 +272,8 @@ export function SymptomsPanel({
       })
     }
 
-    const synced = await sendSymptom(entry, apiBase, getAuthToken)
-    if (!synced) {
+    const synced = await sendSymptom(entry, apiBase, authTokenRef.current)
+    if (synced !== 'ok') {
       enqueueSymptom(entry)
       setPendingCount(readPendingSymptoms().length)
       setAlertState((prev) =>
@@ -261,7 +281,9 @@ export function SymptomsPanel({
           ? {
             ...prev,
             syncNote:
-              'Laporan disimpan luring dan akan disinkronkan saat koneksi kembali.',
+              synced === 'reject'
+                ? 'Laporan ditolak server. Periksa kembali data.'
+                : 'Laporan disimpan luring dan akan disinkronkan saat koneksi kembali.',
           }
           : prev,
       )

@@ -1,6 +1,7 @@
 # GymPlan frontend
 
-PWA perencana latihan beban dan makan. Kerangka UI (T-002). Belum ada layar fitur.
+PWA perencana latihan beban dan makan. Sudah berisi 3 panel fitur M3/M5 (`SymptomsPanel`,
+`OfflineSetLogger`, `ExplainPanel`) dan uji aksesibilitas token/CSS (`a11y.test.tsx`).
 
 ## Install & jalankan
 
@@ -33,5 +34,6 @@ npm run build    # tsc -b && vite build
 
 ## Belum dikerjakan
 
-Layar SCR-01 sampai SCR-14, routing, API client, dan uji piksel aksesibilitas
-(NFR-005/006 diverifikasi di T-061).
+Layar penuh SCR-01 sampai SCR-14 (login OTP/Google, onboarding, Rencana, Makan, Progres,
+Profil), routing, API client dengan refresh JWT, migrasi `localStorage` → `IndexedDB`
+(`PRD I1`), serta uji piksel browser nyata (`axe-core`/`pa11y`, zoom 200% di `NFR-005`/`006`).

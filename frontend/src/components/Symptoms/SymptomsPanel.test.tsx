@@ -104,4 +104,26 @@ describe('SymptomsPanel (SAFE-011, SAFE-012, SAFE-015)', () => {
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-token-test')
     expect(JSON.parse(window.localStorage.getItem('gymplan.pending_symptoms') || '[]')).toHaveLength(0)
   })
+
+  it('skips permanent 400 errors so later pending red-flag reports still flush', async () => {
+    window.localStorage.setItem(
+      'gymplan.pending_symptoms',
+      JSON.stringify([
+        { clientId: 'bad-1', type: 'nyeri_sendi', reportedAt: '2026-12-29T10:00:00Z' },
+        { clientId: 'ok-2', type: 'nyeri_dada', reportedAt: '2026-12-29T10:01:00Z' },
+      ]),
+    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<SymptomsPanel onStopSession={vi.fn()} onStopExercise={vi.fn()} />)
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(JSON.parse(window.localStorage.getItem('gymplan.pending_symptoms') || '[]')).toHaveLength(0)
+    })
+  })
 })

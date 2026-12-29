@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.consents import CurrentUser, database_url
 from app.api.gates import health_data_gate
-from app.api.nutrition import _average_weight, _birth_date
+from app.api.nutrition import _average_weight, _birth_date, latest_correction_kcal
 from app.db.session import user_transaction
 from app.domain import rescreening
 from app.domain.age import age_on
@@ -95,8 +95,11 @@ def create_menu(
 
         birth_date = _birth_date(conn, user_id)
         weight = _average_weight(conn, user_id, float(onboarding_weight))
+        correction_kcal = latest_correction_kcal(conn, user_id)
         age = age_on(birth_date, today)
-        result = engine_target(sex, age, height, weight, work, len(days), goal)
+        result = engine_target(
+            sex, age, height, weight, work, len(days), goal, correction_kcal=correction_kcal
+        )
         fiber, water = fiber_and_water(age, sex)
 
         # Single query joining latest price for requested city (zero N+1).
@@ -155,7 +158,7 @@ def create_menu(
             "insert into nutrition_targets ("
             "id, user_id, rule_version, inputs, kcal, protein_g, fat_g, carb_g, "
             "fiber_g, water_ml, correction_kcal, valid_from"
-            ") values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,0,%s)",
+            ") values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (
                 target_id,
                 user_id,
@@ -175,6 +178,7 @@ def create_menu(
                 result["carb_g"],
                 fiber,
                 water,
+                correction_kcal,
                 payload.day,
             ),
         )

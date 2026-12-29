@@ -27,6 +27,9 @@ from app.engine.nutrition import (
     pal as engine_pal,
 )
 from app.engine.nutrition import (
+    round_half_up,
+)
+from app.engine.nutrition import (
     target as engine_target,
 )
 from app.errors import NOT_FOUND, STATUS_BLOCKED, ApiError
@@ -76,6 +79,21 @@ def _birth_date(conn, user_id: uuid.UUID) -> dt.date:
     return row[0]
 
 
+def latest_correction_kcal(conn, user_id: uuid.UUID) -> int:
+    """Return the latest stored two-weekly energy correction (FR-207), or 0."""
+    row = conn.execute(
+        "select correction_kcal from nutrition_targets "
+        "where user_id = %s "
+        "order by valid_from desc, created_at desc, id desc limit 1",
+        (user_id,),
+    ).fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+
+def _round_one_decimal(value: float) -> float:
+    return round_half_up(value * 10, 1) / 10
+
+
 def explain(sex: str, age: int, height: float, weight: float, work: str,
             days: int, goal: str, result: dict) -> list[dict]:
     """FR-012: one entry per number, with formula, inputs, label, sources, limits.
@@ -93,7 +111,7 @@ def explain(sex: str, age: int, height: float, weight: float, work: str,
         {
             "item": "bmr",
             "formula": f"10×{weight:g} + 6.25×{height:g} − 5×{age} {sign} {constant}",
-            "value": round(engine_bmr(sex, weight, height, age), 1),
+            "value": _round_one_decimal(engine_bmr(sex, weight, height, age)),
             "label": "PAPER",
             "sources": ["E-01", "E-02", "E-03"],
             "limitation": "Belum divalidasi pada orang Indonesia.",
@@ -101,7 +119,7 @@ def explain(sex: str, age: int, height: float, weight: float, work: str,
         {
             "item": "tdee",
             "formula": f"BMR × {pal_value:g}",
-            "value": round(result["tdee"], 1),
+            "value": _round_one_decimal(result["tdee"]),
             "label": "ASUMSI",
             "sources": ["E-04"],
             "limitation": "PAL per kelompok pekerjaan, bukan pengukuran individu.",
@@ -169,7 +187,7 @@ def compute_tdee(conn, user_id: uuid.UUID) -> int:
     sex, height, _w, work, _goal, days = profile
     age = age_on(birth_date, today_utc())
     result = engine_target(sex, age, height, weight, work, len(days), _goal)
-    return int(round(result["tdee"] / 10) * 10)
+    return int(round_half_up(result["tdee"], 10))
 
 
 @router.get("/nutrition/target")
@@ -185,6 +203,7 @@ def get_target(
             raise ApiError(404, NOT_FOUND, "Profil belum diisi.", None)
         birth_date = _birth_date(conn, user_id)
         weight = _average_weight(conn, user_id, float(profile[2]))
+        correction_kcal = latest_correction_kcal(conn, user_id)
 
     if screening is None:
         raise ApiError(403, STATUS_BLOCKED, "Skrining belum selesai.", None)
@@ -195,7 +214,9 @@ def get_target(
     sex, height, _onboarding_weight, work, goal, days = profile
     age = age_on(birth_date, today_utc())
 
-    result = engine_target(sex, age, height, weight, work, len(days), goal)
+    result = engine_target(
+        sex, age, height, weight, work, len(days), goal, correction_kcal=correction_kcal
+    )
     fiber, water = fiber_and_water(age, sex)
 
     return {
@@ -208,6 +229,7 @@ def get_target(
             "fiber_g": fiber,
             "water_ml": water,
         },
+        "correction_kcal": correction_kcal,
         "explain": explain(sex, age, height, weight, work, len(days), goal, result),
         "notes": result["notes"],
         "rule_version": RULE_VERSION,

@@ -249,7 +249,23 @@ Status `allergens` bernilai NULL berarti "tidak diketahui", sedangkan daftar kos
 
 ### I3a. Row level security dan identitas koneksi (NFR-008, NFR-014, NFR-015)
 
-Migrasi berversi ada di `backend/db/migrations/` (`0001_init`, `0002_rls`), masing-masing dengan pasangan `.rollback.sql`. `backend/db/schema.sql` tetap acuan PRD I3 dan tidak diubah.
+Migrasi berversi ada di `backend/db/migrations/` (`0001_init`, `0002_rls`,
+`0003_users_birth_date_optional`, `0004_injuries_area_check`, `0005_m4_diet_and_timestamps`,
+`0006_m5_privacy_tables`), masing-masing dengan pasangan `.rollback.sql`. `backend/db/schema.sql`
+tetap acuan PRD I3 dan tidak diubah.
+
+Tambahan migrasi pasca-I3:
+- `0003`: `users.birth_date` menjadi nullable agar persetujuan (`FR-001`) bisa tercatat sebelum cek usia (`SAFE-001`). `age_gate` tetap menolak `birth_date IS NULL` maupun usia di luar `19–60` (`PRD F7`).
+- `0004`: constraint `CHECK` 8 area cedera (`PRD B`) pada tabel `injuries`.
+- `0005`: constraint `CHECK` `profiles.diet_pattern` (`bebas`, `vegetarian`, `vegan`) dan kolom `created_at` pada `nutrition_targets` & `meal_plans`.
+- `0006`: tabel `deleted_account_tombstones` (ID saja, tanpa data kesehatan, `PDP-007`) dengan fungsi `SECURITY DEFINER` serta tabel `objections` ber-RLS (`PDP-014`).
+
+Endpoint operasional tambahan di luar tabel `I4` (`API-01`–`API-21`):
+- `GET /v1/consents`, `POST /v1/consents/{id}/withdraw` (`PDP-013`)
+- `GET /v1/screenings/current`, `GET /v1/profile`, `GET /v1/body-metrics`, `GET /v1/foods`
+- `GET/POST /v1/objections` (`PDP-014`)
+- `POST /v1/research/enroll`, `POST /v1/research/withdraw`, `POST /v1/research/adverse-events` (`PRD L`, `ETH-002`–`ETH-005`)
+- `POST /v1/planning/*` dan `POST /v1/progression/*` (endpoint bantu domain)
 
 **Kontrak wajib untuk API.** Setiap transaksi **wajib** menetapkan identitas dari JWT terverifikasi sebelum menyentuh tabel:
 

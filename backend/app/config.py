@@ -21,6 +21,7 @@ class Settings:
     auth_audience: str | None = None
     api_cors_origin: str | None = None
     database_url: str | None = None
+    enable_diagnostics: bool = True
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -48,4 +49,5 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         auth_audience=e.get("AUTH_AUDIENCE") or None,
         api_cors_origin=e.get("API_CORS_ORIGIN") or None,
         database_url=e.get("DATABASE_URL") or None,
+        enable_diagnostics=(e.get("ENV", "dev").strip().lower() != "production"),
     )

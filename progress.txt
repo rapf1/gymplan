@@ -411,3 +411,45 @@ Verifikasi akhir M6:
 - Catatan blocker non-kode (manusia): tinjauan ahli klinis, persetujuan komite etik ETH-001,
   izin tertulis TKPI DEP-003, ilustrasi gerakan asli D-01, survei harga lokal, tinjauan hukum
   UU 27/2022 & PP 33/2026 (DEP-005), serta push ke GitHub saat auth valid tersedia.
+
+--- PERBAIKAN PASCA-AUDIT (fixkan) ---
+Semua temuan audit kode & dokumen yang disetujui diperbaiki (PRD.md sengaja TIDAK diubah,
+T-004 tetap passes: false).
+
+Backend:
+- API-16 baru: backend/app/api/adherence.py (POST /v1/adherence, tolak masa depan & status
+  gizi != 'target', upsert adherence_reports, bergerbang health_data_gate).
+- backend/app/api/corrections.py: baca arm aktif research_enrollments dan terapkan
+  apply_arm_to_correction() (arm 'statis' matikan FR-207; SAFE-008 tetap aktif).
+- backend/app/api/nutrition.py: tambah latest_correction_kcal() & _round_one_decimal()
+  memakai round_half_up (buang 3 builtin round()); GET /v1/nutrition/target baca & kembalikan
+  correction_kcal tersimpan.
+- backend/app/api/menus.py: terapkan latest_correction_kcal() alih-alih 0 hardcoded.
+- backend/app/api/profile_models.py & profile.py: height_cm/weight_kg opsional di skema;
+  simpan NULL saat nutrition_status='tersembunyi' (PRD B), tetap wajib 400 selain itu.
+- backend/app/api/gates.py: age_gate() cek ulang is_eligible(birth_date, today_utc())
+  agar pengguna >60 tahun ditolak di route kesehatan tapi tetap bisa GET /v1/export (PRD F7).
+- backend/app/config.py & main.py: flag enable_diagnostics (default non-production) untuk
+  mematikan route diagnostik /v1/_* di produksi; daftarkan adherence.router.
+- backend/tests/test_audit_fixes.py: 6 test regresi mencakup semua perbaikan di atas.
+
+Frontend:
+- OfflineSetLogger.tsx & SymptomsPanel.tsx: getAuthToken disimpan di useRef.
+- SymptomsPanel.tsx: sendSymptom() bedakan 'ok' | 'retry' | 'reject'; flushPending()
+  melewati error permanen 400/422 agar tidak memblokir antrean tanda bahaya di belakangnya.
+- SymptomsPanel.test.tsx: tambah test skip 400 (race auto-flush mount diperbaiki).
+
+Dokumen:
+- CLAUDE.md, frontend/README.md, docs/ARCHITECTURE.md (migrasi 0003-0006 & route tambahan),
+  AGENT_MASTER_PROMPT.md (catatan status terbaru). Hapus plan.md basi (gitignored).
+
+Verifikasi:
+- Backend: ruff bersih, pytest -q -> 451 passed, 0 warnings (53.18s).
+- Frontend: eslint bersih, vitest -> 18 passed (5 file), tsc -b && vite build -> exit 0.
+- Static security scan diff: bersih.
+- Catatan: belum push (auth GitHub belum valid: SSH sebagai rapfii ditolak ke rapf1/gymplan.git).
+- Sisa yang sengaja ditunda / belum: T-004 CI merah, review independen retroaktif M4-M6 (kuota
+  429), wiring apply_arm_to_weekly_sets di plans.py, rate limit NFR-016, RS256/JWKS & pindah
+  psycopg dari optional dev deps, paginasi GET /v1/consents, client_id idempoten POST /v1/symptoms,
+  layar penuh SCR-01..14 + IndexedDB + audit axe-core/zoom 200%, serta typo/sinkronisasi PRD.md
+  dan blocker manusia (Lampiran 4 & 5).

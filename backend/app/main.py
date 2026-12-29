@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.api import (
+    adherence,
     age,
     body_metrics,
     consents,
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(me.router, prefix=API_PREFIX)
+    app.include_router(adherence.router, prefix=API_PREFIX)
     app.include_router(menus.router, prefix=API_PREFIX)
     app.include_router(consents.router, prefix=API_PREFIX)
     app.include_router(age.router, prefix=API_PREFIX)
@@ -105,7 +107,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(exercises.router, prefix=API_PREFIX)
     app.include_router(foods.router, prefix=API_PREFIX)
     app.include_router(logs.router, prefix=API_PREFIX)
-    _register_diagnostic_routes(app)
+    if settings.enable_diagnostics:
+        _register_diagnostic_routes(app)
     _assert_all_routes_authenticated(app)
     assert_health_routes(app)
     return app

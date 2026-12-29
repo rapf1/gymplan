@@ -1,5 +1,7 @@
 # MASTER PROMPT AI CODING AGENT — GYMPLAN v1.0
 
+> **Status terbaru:** Selalu baca `features.json`, `progress.txt`, dan `git log -n 10 --oneline` sebagai sumber kebenaran saat ini — bagian "status awal" di bawah adalah *snapshot* kit awal sebelum implementasi M0–M6.
+>
 > **Cara pakai:** Berikan file ini (atau tempel seluruh isinya) ke AI coding agent (Claude Code, Codex, Cursor, Antigravity, dll.) sebagai **instruksi sistem / prompt sesi**. File ini dirancang untuk mencegah halusinasi, ngawur, *scope creep*, lupa konteks lintas sesi, jalan pintas berbahaya, dan pelanggaran aturan keselamatan/privasi.
 >
 > **Prinsip utama:** Prompt ini bersifat **mengikat**. Jika terjadi konflik dengan tebakan AI, preferensi gaya, atau keinginan "cepat selesai", **instruksi di file ini dan `PRD.md` (khususnya `SAFE-xxx` & `PDP-xxx`) selalu menang.**

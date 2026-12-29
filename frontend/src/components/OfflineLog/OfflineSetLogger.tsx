@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface QueuedSet {
   sessionClientId: string
@@ -77,6 +77,10 @@ export function OfflineSetLogger({
   const [rirInput, setRirInput] = useState('2')
   const [error, setError] = useState<string | null>(null)
   const [syncMessage, setSyncMessage] = useState<string>('')
+  const authTokenRef = useRef(getAuthToken)
+  useEffect(() => {
+    authTokenRef.current = getAuthToken
+  }, [getAuthToken])
 
   const syncPending = useCallback(async () => {
     const snapshot = readQueue()
@@ -109,7 +113,7 @@ export function OfflineSetLogger({
     }))
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    const token = getAuthToken?.()
+    const token = authTokenRef.current?.()
     if (token) {
       headers.Authorization = `Bearer ${token}`
     }
@@ -152,7 +156,7 @@ export function OfflineSetLogger({
     } catch {
       setSyncMessage('Tersimpan luring — belum tersinkron.')
     }
-  }, [apiBase, getAuthToken])
+  }, [apiBase])
 
   useEffect(() => {
     const onOnline = () => {

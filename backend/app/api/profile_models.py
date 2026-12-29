@@ -44,10 +44,12 @@ class ProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sex_bmr: Sex
-    height_cm: int = Field(ge=130, le=220)  # PRD B: 130-220 cm
+    # Optional when nutrition_status == 'tersembunyi' (PRD B);
+    # profile.py enforces presence otherwise.
+    height_cm: int | None = Field(default=None, ge=130, le=220)  # PRD B: 130-220 cm
     # PRD B says 1 decimal (35,0-250,0). 70.45 must be refused, not rounded,
     # because silently changing a weight would change every derived target.
-    weight_kg: float = Field(ge=35.0, le=250.0, allow_inf_nan=False)
+    weight_kg: float | None = Field(default=None, ge=35.0, le=250.0, allow_inf_nan=False)
     work_activity: WorkActivity
     recently_active: bool
     experience_months: int = Field(ge=0, le=600)  # PRD B: 0-600
@@ -62,8 +64,8 @@ class ProfileIn(BaseModel):
 
     @field_validator("weight_kg")
     @classmethod
-    def _one_decimal(cls, value: float) -> float:
-        if round(value, 1) != value:
+    def _one_decimal(cls, value: float | None) -> float | None:
+        if value is not None and round(value, 1) != value:
             raise ValueError("berat harus satu angka di belakang koma")
         return value
 

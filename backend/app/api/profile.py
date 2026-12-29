@@ -10,7 +10,7 @@ from app.api.consents import CurrentUser, database_url
 from app.api.gates import health_data_gate
 from app.api.profile_models import ProfileIn, as_output
 from app.db.session import user_transaction
-from app.errors import NOT_FOUND, ApiError
+from app.errors import INVALID_FIELD, NOT_FOUND, ApiError
 
 router = APIRouter()
 
@@ -50,6 +50,24 @@ def put_profile(
 ) -> dict[str, object]:
     """API-05: full replace, including the injury list."""
     with user_transaction(database_url(request), user_id) as conn:
+        screening = conn.execute(
+            "select nutrition_status from screenings where user_id = %s "
+            "order by created_at desc, id desc limit 1",
+            (user_id,),
+        ).fetchone()
+        hidden_nutrition = screening is not None and screening[0] == "tersembunyi"
+        if hidden_nutrition:
+            # PRD B + SAFE-014: do not store height/weight when nutrition is hidden.
+            stored_height = None
+            stored_weight = None
+        else:
+            if payload.height_cm is None:
+                raise ApiError(400, INVALID_FIELD, "Tinggi badan wajib diisi.", "height_cm")
+            if payload.weight_kg is None:
+                raise ApiError(400, INVALID_FIELD, "Berat badan wajib diisi.", "weight_kg")
+            stored_height = payload.height_cm
+            stored_weight = payload.weight_kg
+
         conn.execute(
             """
             insert into profiles (
@@ -74,7 +92,7 @@ def put_profile(
                 updated_at = now()
             """,
             (
-                user_id, payload.sex_bmr, payload.height_cm, payload.weight_kg,
+                user_id, payload.sex_bmr, stored_height, stored_weight,
                 payload.work_activity, payload.recently_active,
                 payload.experience_months, payload.goal, payload.training_days,
                 payload.session_minutes, payload.equipment, payload.allergies,

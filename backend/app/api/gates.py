@@ -22,16 +22,18 @@ from fastapi import Request
 from app.api.consents import CurrentUser, database_url
 from app.api.consents import health_gate as _consent_gate
 from app.db.session import user_transaction
+from app.domain import rescreening
+from app.domain.age import is_eligible
 from app.errors import STATUS_BLOCKED, ApiError
 
 
 def age_gate(request: Request, user_id: CurrentUser) -> None:
-    """SAFE-001: refuse health writes when the age check never ran.
+    """SAFE-001 & PRD F7: require validated age inside 19-60 on health routes.
 
     A ``users`` row exists as soon as the first consent is recorded (PRD B puts
-    consent first), so the presence of a row proves nothing. The check is that a
-    birth date was actually stored, which only API-02 does, and only when the
-    age is eligible.
+    consent first), so the presence of a row proves nothing. The check verifies
+    a stored birth date AND that the user is still inside 19-60 (PRD F7: users
+    aging past 60 lose plans/targets while export remains available).
     """
     with user_transaction(database_url(request), user_id) as conn:
         row = conn.execute(
@@ -42,6 +44,13 @@ def age_gate(request: Request, user_id: CurrentUser) -> None:
             403,
             STATUS_BLOCKED,
             "Cek usia belum dilakukan. Selesaikan pendaftaran dulu.",
+            None,
+        )
+    if not is_eligible(row[0], rescreening.today_utc()):
+        raise ApiError(
+            403,
+            STATUS_BLOCKED,
+            "Usia di luar rentang 19-60 tahun. Rencana dihentikan; data tetap dapat diekspor.",
             None,
         )
 
