@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { AuthPanel } from '../Auth/AuthPanel'
 
 interface ConsentRecord {
   id: string
@@ -12,12 +13,16 @@ interface ConsentRecord {
 export interface ProfilePanelProps {
   apiBase?: string
   getAuthToken?: () => string | null
+  signedIn?: boolean
+  onAuthToken?: (token: string | null) => void
   onStartOnboarding?: () => void
 }
 
 export function ProfilePanel({
   apiBase = '/v1',
   getAuthToken,
+  signedIn = false,
+  onAuthToken,
   onStartOnboarding,
 }: ProfilePanelProps) {
   const [consents, setConsents] = useState<ConsentRecord[]>([])
@@ -124,6 +129,8 @@ export function ProfilePanel({
           {statusNote}
         </p>
       )}
+
+      {onAuthToken && <AuthPanel signedIn={signedIn} onToken={onAuthToken} />}
 
       <div className="button-grid">
         <button type="button" className="button button--primary" onClick={onStartOnboarding}>

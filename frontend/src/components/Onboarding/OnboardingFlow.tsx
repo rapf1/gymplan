@@ -37,6 +37,17 @@ const DAY_LABELS = [
 
 const EQUIPMENT_OPTIONS = ['barbell', 'dumbbell', 'mesin', 'kabel', 'kettlebell', 'bodyweight']
 const ALLERGY_OPTIONS = ['tidak ada', 'kacang', 'susu', 'telur', 'udang', 'ikan', 'kedelai', 'gluten', 'lainnya']
+const INJURY_AREAS = [
+  'bahu',
+  'siku',
+  'pergelangan tangan',
+  'punggung bawah',
+  'pinggul',
+  'lutut',
+  'pergelangan kaki',
+  'leher',
+] as const
+type InjuryStatusOption = 'tidak' | 'nyeri' | 'riwayat'
 
 export interface OnboardingFlowProps {
   apiBase?: string
@@ -85,6 +96,7 @@ export function OnboardingFlow({
   const [trainingDays, setTrainingDays] = useState<number[]>([1, 3, 5])
   const [sessionMinutes, setSessionMinutes] = useState<30 | 45 | 60 | 75 | 90>(60)
   const [equipment, setEquipment] = useState<string[]>(['dumbbell'])
+  const [injuries, setInjuries] = useState<Record<string, InjuryStatusOption>>({})
   const [allergies, setAllergies] = useState<string[]>([])
   const [dietPattern, setDietPattern] = useState<'bebas' | 'vegetarian' | 'vegan'>('bebas')
   const [foodBudgetIdr, setFoodBudgetIdr] = useState('35000')
@@ -235,7 +247,9 @@ export function OnboardingFlow({
       training_days: trainingDays,
       session_minutes: sessionMinutes,
       equipment,
-      injuries: [],
+      injuries: Object.entries(injuries)
+        .filter(([, status]) => status === 'nyeri' || status === 'riwayat')
+        .map(([area, status]) => ({ area, status })),
       allergies,
       diet_pattern: dietPattern,
       food_budget_idr: isHiddenNutrition ? null : Number(foodBudgetIdr),
@@ -576,6 +590,33 @@ export function OnboardingFlow({
                   />
                   <span>{item}</span>
                 </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="fieldset">
+            <legend className="fieldset__legend">Daftar cedera (8 area)</legend>
+            <div className="button-grid">
+              {INJURY_AREAS.map((area) => (
+                <div key={area} className="field">
+                  <label htmlFor={`injury-${area}`} className="field__label">
+                    {area}
+                  </label>
+                  <select
+                    id={`injury-${area}`}
+                    className="input"
+                    value={injuries[area] ?? 'tidak'}
+                    onChange={(e) =>
+                      setInjuries((prev) => ({
+                        ...prev,
+                        [area]: e.target.value as InjuryStatusOption,
+                      }))
+                    }
+                  >
+                    <option value="tidak">Tidak ada</option>
+                    <option value="nyeri">Nyeri aktif</option>
+                    <option value="riwayat">Riwayat</option>
+                  </select>
+                </div>
               ))}
             </div>
           </fieldset>

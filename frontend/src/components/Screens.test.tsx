@@ -87,4 +87,15 @@ describe('Interactive SCR-01..SCR-14 screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi hapus permanen' }))
     expect(await screen.findByText(/telah dihapus/i)).toBeInTheDocument()
   })
+
+  it('shows AuthPanel OTP/Google login and sign-out in ProfilePanel', () => {
+    const onAuthToken = vi.fn()
+    const { rerender } = render(<ProfilePanel signedIn={false} onAuthToken={onAuthToken} />)
+    expect(screen.getByRole('button', { name: 'Kirim kode OTP' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Masuk dengan Google' })).toBeInTheDocument()
+
+    rerender(<ProfilePanel signedIn={true} onAuthToken={onAuthToken} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Keluar akun' }))
+    expect(onAuthToken).toHaveBeenCalledWith(null)
+  })
 })

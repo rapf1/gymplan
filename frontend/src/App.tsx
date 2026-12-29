@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ExplainPanel } from './components/Explain/ExplainPanel'
 import { MealPanel } from './components/Meal/MealPanel'
 import { OfflineSetLogger } from './components/OfflineLog/OfflineSetLogger'
@@ -7,6 +7,7 @@ import { PlanPanel } from './components/Plan/PlanPanel'
 import { ProfilePanel } from './components/Profile/ProfilePanel'
 import { ProgressPanel } from './components/Progress/ProgressPanel'
 import { SymptomsPanel, type InjuryArea } from './components/Symptoms/SymptomsPanel'
+import { extractHashAccessToken } from './lib/auth'
 
 type TabId = 'hari_ini' | 'rencana' | 'makan' | 'progres' | 'profil'
 
@@ -43,8 +44,20 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('hari_ini')
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingState, setOnboardingState] = useState<OnboardingState | null>(null)
+  const [accessToken, setAccessToken] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? extractHashAccessToken(window.location.hash) : null,
+  )
   const [sessionStopped, setSessionStopped] = useState<boolean>(() => readStopped())
   const [blockedAreas, setBlockedAreas] = useState<InjuryArea[]>(() => readBlocked())
+
+  const getAuthToken = useCallback(() => accessToken, [accessToken])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
+      // Strip OAuth token fragment from URL immediately after reading into memory.
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }, [])
 
   const hiddenNutrition = onboardingState?.nutritionStatus === 'tersembunyi'
 
@@ -93,6 +106,7 @@ export default function App() {
 
         {showOnboarding ? (
           <OnboardingFlow
+            getAuthToken={getAuthToken}
             onComplete={(state) => {
               setOnboardingState(state)
               setShowOnboarding(false)
@@ -108,6 +122,7 @@ export default function App() {
                   exerciseId="goblet_squat"
                   exerciseName="Goblet Squat"
                   disabled={sessionStopped}
+                  getAuthToken={getAuthToken}
                 />
 
                 {blockedAreas.length > 0 && (
@@ -119,19 +134,20 @@ export default function App() {
                 <SymptomsPanel
                   onStopSession={handleStopSession}
                   onStopExercise={handleStopExercise}
+                  getAuthToken={getAuthToken}
                 />
 
-                {!hiddenNutrition && <ExplainPanel />}
+                {!hiddenNutrition && <ExplainPanel getAuthToken={getAuthToken} />}
               </>
             )}
 
-            {activeTab === 'rencana' && <PlanPanel />}
+            {activeTab === 'rencana' && <PlanPanel getAuthToken={getAuthToken} />}
 
             {activeTab === 'makan' && (
               <>
-                <MealPanel hidden={hiddenNutrition} />
+                <MealPanel hidden={hiddenNutrition} getAuthToken={getAuthToken} />
                 {!hiddenNutrition ? (
-                  <ExplainPanel />
+                  <ExplainPanel getAuthToken={getAuthToken} />
                 ) : (
                   <section className="panel" aria-labelledby="makan-hidden-heading">
                     <h2 id="makan-hidden-heading" className="panel__title">
@@ -145,10 +161,17 @@ export default function App() {
               </>
             )}
 
-            {activeTab === 'progres' && <ProgressPanel hiddenWeight={hiddenNutrition} />}
+            {activeTab === 'progres' && (
+              <ProgressPanel hiddenWeight={hiddenNutrition} getAuthToken={getAuthToken} />
+            )}
 
             {activeTab === 'profil' && (
-              <ProfilePanel onStartOnboarding={() => setShowOnboarding(true)} />
+              <ProfilePanel
+                getAuthToken={getAuthToken}
+                signedIn={accessToken !== null}
+                onAuthToken={setAccessToken}
+                onStartOnboarding={() => setShowOnboarding(true)}
+              />
             )}
           </>
         )}

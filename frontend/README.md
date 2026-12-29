@@ -38,5 +38,5 @@ npm run build    # tsc -b && vite build
 
 ## Belum dikerjakan
 
-Integrasi login OTP email & Google nyata (Supabase Auth + refresh JWT), penyuntingan penuh daftar
-cedera di `SCR-06`, serta audit `axe-core` otomatis pada semua state error/loading.
+Audit `axe-core` otomatis pada seluruh state error/loading serta konfigurasi env produksi
+(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) untuk mengaktifkan login OTP email & Google.
