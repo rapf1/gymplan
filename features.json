@@ -1,0 +1,205 @@
+[
+  {
+    "id": "T-001",
+    "milestone": "M0",
+    "description": "Pastikan engine acuan jalan",
+    "check": "python -m pytest -q && ruff check .",
+    "passes": true
+  },
+  {
+    "id": "T-002",
+    "milestone": "M0",
+    "description": "Scaffold frontend PWA (React, TypeScript, Vite)",
+    "check": "npm run lint && npm test && npm run build",
+    "passes": false
+  },
+  {
+    "id": "T-003",
+    "milestone": "M0",
+    "description": "Migrasi database dan row level security (NFR-008)",
+    "check": "python -m pytest tests/test_rls.py",
+    "passes": false
+  },
+  {
+    "id": "T-004",
+    "milestone": "M0",
+    "description": "CI buat test dan lint",
+    "check": "dorong branch percobaan dengan test gagal",
+    "passes": false
+  },
+  {
+    "id": "T-010",
+    "milestone": "M1",
+    "description": "Login email OTP dan Google (NFR-012, NFR-013, NFR-014)",
+    "check": "python -m pytest tests/test_auth.py",
+    "passes": false
+  },
+  {
+    "id": "T-011",
+    "milestone": "M1",
+    "description": "Persetujuan terpisah (FR-001, PDP-001 sampai PDP-004)",
+    "check": "python -m pytest tests/test_consent.py",
+    "passes": false
+  },
+  {
+    "id": "T-012",
+    "milestone": "M1",
+    "description": "Cek usia tanpa simpan data kalau ditolak (SAFE-001)",
+    "check": "python -m pytest tests/test_age.py",
+    "passes": false
+  },
+  {
+    "id": "T-013",
+    "milestone": "M1",
+    "description": "Skrining Q1–Q10 dan status akses (FR-002, SAFE-002)",
+    "check": "python -m pytest tests/test_screening.py",
+    "passes": false
+  },
+  {
+    "id": "T-014",
+    "milestone": "M1",
+    "description": "Izin tenaga kesehatan dan skrining ulang (SAFE-003, SAFE-004)",
+    "check": "python -m pytest tests/test_clearance.py",
+    "passes": false
+  },
+  {
+    "id": "T-015",
+    "milestone": "M1",
+    "description": "Onboarding dan profil (PRD bagian B)",
+    "check": "python -m pytest tests/test_profile.py",
+    "passes": false
+  },
+  {
+    "id": "T-020",
+    "milestone": "M2",
+    "description": "Target gizi dan penjelasannya (FR-007, FR-201 sampai FR-206)",
+    "check": "python -m pytest tests/",
+    "passes": false
+  },
+  {
+    "id": "T-021",
+    "milestone": "M2",
+    "description": "Penyusun rencana latihan (FR-003, FR-101 sampai FR-105)",
+    "check": "python -m pytest tests/",
+    "passes": false
+  },
+  {
+    "id": "T-022",
+    "milestone": "M2",
+    "description": "Progresi, kalibrasi, pembulatan beban (FR-106 sampai FR-111, SAFE-009, SAFE-010)",
+    "check": "python -m pytest tests/",
+    "passes": false
+  },
+  {
+    "id": "T-023",
+    "milestone": "M2",
+    "description": "Deload, antrean, jeda, kepatuhan (FR-112, FR-114 sampai FR-116, SAFE-013)",
+    "check": "python -m pytest tests/",
+    "passes": false
+  },
+  {
+    "id": "T-024",
+    "milestone": "M2",
+    "description": "Koreksi dua mingguan (FR-011, FR-207, SAFE-007, SAFE-008)",
+    "check": "python -m pytest tests/",
+    "passes": false
+  },
+  {
+    "id": "T-030",
+    "milestone": "M3",
+    "description": "Katalog gerakan yang sudah diperiksa (FR-004)",
+    "check": "python -m pytest tests/test_catalog.py",
+    "passes": false
+  },
+  {
+    "id": "T-031",
+    "milestone": "M3",
+    "description": "Ganti gerakan dan filter cedera (FR-005, FR-113)",
+    "check": "python -m pytest tests/test_substitute.py",
+    "passes": false
+  },
+  {
+    "id": "T-032",
+    "milestone": "M3",
+    "description": "Lapor gejala dan nyeri (SAFE-011, SAFE-012, SAFE-015)",
+    "check": "npm test -- symptoms",
+    "passes": false
+  },
+  {
+    "id": "T-033",
+    "milestone": "M3",
+    "description": "Catat set dan sinkron (FR-006, FR-117, NFR-002, NFR-003)",
+    "check": "python -m pytest tests/test_sync.py && npm test -- offline",
+    "passes": false
+  },
+  {
+    "id": "T-034",
+    "milestone": "M3",
+    "description": "Atur ulang rencana (FR-010)",
+    "check": "python -m pytest tests/test_reorganize.py",
+    "passes": false
+  },
+  {
+    "id": "T-040",
+    "milestone": "M4",
+    "description": "Log berat dan konfirmasi nilai janggal (FR-009, FR-215)",
+    "check": "python -m pytest tests/test_body.py",
+    "passes": false
+  },
+  {
+    "id": "T-041",
+    "milestone": "M4",
+    "description": "Data makanan, porsi, alergen, harga (FR-208 sampai FR-210)",
+    "check": "python -m pytest tests/test_foods.py",
+    "passes": false
+  },
+  {
+    "id": "T-042",
+    "milestone": "M4",
+    "description": "Menu sesuai target dan anggaran (FR-008, FR-211 sampai FR-214)",
+    "check": "python -m pytest tests/test_menu.py",
+    "passes": false
+  },
+  {
+    "id": "T-050",
+    "milestone": "M5",
+    "description": "Layar Kenapa segini (FR-012)",
+    "check": "npm test -- explain",
+    "passes": false
+  },
+  {
+    "id": "T-051",
+    "milestone": "M5",
+    "description": "Hapus akun (FR-013, PDP-005 sampai PDP-007)",
+    "check": "python -m pytest tests/test_delete.py",
+    "passes": false
+  },
+  {
+    "id": "T-052",
+    "milestone": "M5",
+    "description": "Ekspor data dan keberatan (FR-014, PDP-013, PDP-014)",
+    "check": "python -m pytest tests/test_export.py",
+    "passes": false
+  },
+  {
+    "id": "T-060",
+    "milestone": "M6",
+    "description": "Uji sifat keselamatan dan akses silang (PRD I8)",
+    "check": "python -m pytest -q",
+    "passes": false
+  },
+  {
+    "id": "T-061",
+    "milestone": "M6",
+    "description": "Aksesibilitas dan performa (NFR-001, NFR-005 sampai NFR-007, NFR-010, NFR-011)",
+    "check": "npm test -- a11y",
+    "passes": false
+  },
+  {
+    "id": "T-062",
+    "milestone": "M6",
+    "description": "Fitur riset: kelompok acak dan kejadian merugikan (PRD L, ETH-001 sampai ETH-005)",
+    "check": "python -m pytest tests/test_research.py",
+    "passes": false
+  }
+]

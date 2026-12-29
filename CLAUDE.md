@@ -1,0 +1,38 @@
+# GymPlan
+PWA perencana latihan beban dan makan untuk dewasa 19–60 tahun di Indonesia.
+
+## Command (jalanin dari folder backend/)
+- Install: pip install -e ".[dev]"
+- Test: python -m pytest -q
+- Test satu: python -m pytest tests/test_engine.py -k ut_01
+- Lint: ruff check .
+- Frontend: belum ada (task T-002 yang bikin)
+
+## Konvensi
+- Semua angka kalori, makro, set, dan beban cuma boleh dihitung di backend/app/engine/.
+  Frontend dan LLM nggak boleh ngitung ulang.
+- Engine itu Python murni: tanpa jaringan, tanpa baca jam sistem.
+- Pembulatan setengah ke atas (pakai round_half_up), jangan round() bawaan.
+- Kode dan komentar boleh Inggris. Teks yang dilihat pengguna wajib bahasa Indonesia.
+- Sebut ID requirement (FR-, SAFE-, NFR-) di nama test dan pesan commit.
+
+## Jebakan
+- Aturan SAFE-xxx menang atas target, preferensi, dan anggaran.
+- Angka di test_engine.py berasal dari PRD. Kalau test gagal, benerin kodenya, bukan angkanya.
+- Engine yang ada sekarang baru acuan: belum ada pemilihan gerakan, cedera, deload, serat, air.
+- Gambar free-exercise-db nggak boleh dipakai (asalnya nggak jelas).
+- Jangan log jawaban skrining, berat badan, atau token.
+- alergen NULL = "tidak diketahui", daftar kosong = sudah dicek nggak ada.
+
+## Dokumen (baca kalau relevan, jangan di-@)
+- PRD.md: requirement (cari pakai ID, jangan baca semua)
+- TASKS.md: daftar task dan kriteria selesai
+- features.json: status tiap task
+- progress.txt: catatan antar sesi
+- docs/ARCHITECTURE.md: skema DB dan API
+- docs/DESIGN.md: layar dan arahan UI
+
+## Alur
+- Satu task per sesi. Task sedang atau besar: tulis plan.md dulu, tunggu disetujui.
+- Ubah "passes" di features.json cuma setelah command ceknya beneran lulus; tunjukin outputnya.
+- Selesai task: update progress.txt, lalu commit.

@@ -1,0 +1,4 @@
+# Catatan antar sesi. Tambah di bawah: tanggal, task, hasil, yang belum, keputusan.
+
+2026-12-29 | setup | Kit awal dibuat: PRD, TASKS, dokumen, engine acuan + test. Belum ada task yang ditandai lulus. Mulai dari T-001.
+2026-12-29 | T-001 | lulus | `backend/.venv` dibuat dari /usr/bin/python3 3.14.10 + `pip install -e ".[dev]"` (pytest 9.2.0, ruff 0.17.8). `python -m pytest -q` = 14 passed exit 0; `ruff check .` = All checks passed exit 0. Uji rusak: usia 18/61 ditolak, 19/60 aktif; berat 35/250/34.9/250.1 tidak error & kcal >= SAFE-005 floor & defisit <= 500; IMT 18.0 turun_lemak -> deficit 0. Belum: `progress(load=0)` masih ZeroDivisionError (gap §4.1, perbaikan di T-022); `gate()` belum parsing "tidak_ingin_menjawab"/API-03 (T-013). Keputusan: tidak ubah engine/test; repo git diinisialisasi (main), remote origin = https://github.com/rapf1/gymplan.git, belum push.

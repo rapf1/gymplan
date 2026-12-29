@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+secrets/
+CLAUDE.local.md
+.claude/settings.local.json
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+node_modules/
+dist/
+research.md
+plan.md
