@@ -25,7 +25,7 @@
     "milestone": "M0",
     "description": "CI buat test dan lint",
     "check": "dorong branch percobaan dengan test gagal",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-010",

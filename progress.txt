@@ -559,3 +559,35 @@ Tetap tidak bisa dikerjakan / dipalsukan AI:
 - RS256/JWKS (cryptography) & pemindahan psycopg dari dev deps (gate lisensi ci.yml / Lampiran 5).
 - Blocker manusia PRD Lampiran 4 & 5: tinjauan klinis, etik ETH-001, izin TKPI DEP-003,
   ilustrasi asli D-01, survei harga lokal, tinjauan hukum UU 27/2022 & PP 33/2026 DEP-005.
+
+--- T-004 LULUS (29/29) + PUSH GITHUB + AUTH UI + CEDERA 8 AREA ---
+Push GitHub berhasil via SSH ke git@github.com:rapf1/gymplan.git.
+Bukti nyata GitHub Actions:
+- main (d531d34): run 52599863663 -> COMPLETED SUCCESS (semua step Backend: install PostgreSQL,
+  PG_BIN, initdb/pg_ctl, Python, deps, ruff, pytest full suite, License check J1; dan semua step
+  Frontend: Node, npm ci, eslint, vitest, tsc+vite build, License check J1).
+  URL: https://github.com/rapf1/gymplan/actions/runs/52599863663
+- ci-proves-red (c396c55): run 52600226339 -> COMPLETED FAILURE tepat di step 9
+  'Test (pytest, whole suite)' sementara step 1-8 Backend dan seluruh Frontend success.
+  URL: https://github.com/rapf1/gymplan/actions/runs/52600226339
+Perbaikan CI tambahan: PG_BIN memakai find -maxdepth 4 -xtype f dan memverifikasi initdb/pg_ctl
+langsung sebelum ditambahkan ke GITHUB_PATH.
+
+Frontend tambahan (ad64e8a):
+- OnboardingFlow.tsx SCR-06: penyuntingan penuh daftar cedera 8 area PRD B (tidak ada / nyeri
+  aktif / riwayat).
+- src/lib/auth.ts + components/Auth/AuthPanel.tsx: login OTP email & Google Supabase Auth lewat
+  env publik VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (token hanya di memori, hash dibersihkan
+  dari URL), dipasang di ProfilePanel dan getAuthToken diteruskan ke seluruh panel di App.tsx.
+- Verifikasi frontend: eslint bersih, vitest -> 28 passed (7 file), tsc -b && vite build exit 0.
+
+features.json: 29/29 task passes: true.
+
+Sisa yang memang di luar wewenang AI / butuh manusia:
+- Gate lisensi RS256/cryptography (cffi MIT-0, certifi MPL-2.0) & pemindahan psycopg (LGPL-3.0)
+  menunggu tinjauan hukum PRD Lampiran 5.
+- Blocker manusia PRD Lampiran 4 & 5: tinjauan ahli klinis, etik ETH-001, izin tertulis TKPI
+  DEP-003, ilustrasi gerakan asli D-01, survei harga lokal, tinjauan hukum UU 27/2022 &
+  PP 33/2026 DEP-005.
+- Konfigurasi env produksi (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, AUTH_JWKS/AUTH_SECRET,
+  DATABASE_URL, API_CORS_ORIGIN, RESEARCH_RANDOMIZATION_SEED).
