@@ -568,3 +568,54 @@ def test_user_transaction_applies_app_user_role(fresh_db):
         conn.commit()
     # SET ROLE app_user is in effect for the transaction.
     assert role == "app_user"
+
+
+# -------------------------------------------- J. RS256 + JWKS end-to-end
+
+
+def test_rs256_jwks_verifies_valid_token_and_rejects_wrong_key():
+    import json
+
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from jwt.algorithms import RSAAlgorithm
+
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    other_priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pub_jwk = json.loads(RSAAlgorithm.to_jwk(priv.public_key()))
+    pub_jwk["kid"] = "rsa-1"
+    pub_jwk["alg"] = "RS256"
+
+    uid = uuid.uuid4()
+    now = int(time.time())
+    token = jwt.encode(
+        {"sub": str(uid), "iat": now, "exp": now + 600, "iss": ISSUER, "aud": AUDIENCE},
+        priv,
+        algorithm="RS256",
+        headers={"kid": "rsa-1"},
+    )
+    resolved = verify_token(
+        f"Bearer {token}",
+        keys={"rsa-1": pub_jwk},
+        algorithms=["RS256"],
+        issuer=ISSUER,
+        audience=AUDIENCE,
+        now=now,
+    )
+    assert resolved == uid
+
+    # Token signed by another RSA key must fail closed.
+    bad_token = jwt.encode(
+        {"sub": str(uid), "iat": now, "exp": now + 600, "iss": ISSUER, "aud": AUDIENCE},
+        other_priv,
+        algorithm="RS256",
+        headers={"kid": "rsa-1"},
+    )
+    with pytest.raises(InvalidToken):
+        verify_token(
+            f"Bearer {bad_token}",
+            keys={"rsa-1": pub_jwk},
+            algorithms=["RS256"],
+            issuer=ISSUER,
+            audience=AUDIENCE,
+            now=now,
+        )

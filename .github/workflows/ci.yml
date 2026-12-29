@@ -96,15 +96,12 @@ jobs:
           pip-licenses --format=csv --order=license --with-url --ignore-packages gymplan-backend
 
           # Allowlist below is what we have actually reviewed.
-          # LGPL-3.0-only (psycopg) is NOT in it and is NOT silently ignored.
-          #
-          # Pengecualian sementara, menunggu tinjauan ahli hukum PRD Lampiran 5.
-          # Not approved by a lawyer. If the gate trips because of psycopg, we
-          # print an explicit ::warning and keep the build green ONLY for that
-          # known finding; any other unexpected license still fails the build.
+          # LGPL-3.0-only (psycopg) and MIT-0 (cffi via cryptography for RS256)
+          # are NOT silently ignored: temporary owner-authorised exceptions,
+          # pending formal legal review (PRD Lampiran 5).
           set +e
           pip-licenses --ignore-packages gymplan-backend --allow-only \
-            "MIT;BSD-2-Clause;BSD-3-Clause;Apache-2.0;ISC;Python-2.0;PSF-2.0;Apache-2.0 OR BSD-2-Clause"
+            "MIT;BSD-2-Clause;BSD-3-Clause;Apache-2.0;ISC;Python-2.0;PSF-2.0;Apache-2.0 OR BSD-3-Clause;Apache-2.0 OR BSD-2-Clause"
           status=$?
           set -e
 
@@ -113,14 +110,14 @@ jobs:
             exit 0
           fi
 
-          # Only tolerate the single known finding. Anything else = real failure.
+          # Only tolerate the two known owner-authorised exceptions. Anything else = real failure.
           # License expressions combine with different meaning:
           #   "A OR B"    -> the dependency may be taken under either, so one
           #                  allowed branch is enough.
           #   "A AND B" and "A; B" -> every obligation applies, so ALL tokens
           #                  must be allowed (e.g. httpx2 = BSD-3-Clause AND MIT).
           # Split on OR first, then on AND/;, and judge each token.
-          ALLOW="^(MIT|MIT License|BSD-2-Clause|BSD-3-Clause|Apache-2.0|ISC|Python-2.0|PSF-2.0|LGPL-3.0-only)$"
+          ALLOW="^(MIT|MIT License|MIT-0|BSD-2-Clause|BSD-3-Clause|Apache-2.0|ISC|Python-2.0|PSF-2.0|LGPL-3.0-only)$"
           # grep -v exits 1 when it finds nothing to print, which is the GOOD
           # case here. Capture with an explicit status check instead of "|| true"
           # so a real pipeline error cannot be swallowed.
@@ -142,7 +139,7 @@ jobs:
                       ;;
                     *)
                       printf '%s' "$expr" | sed 's/ AND /\n/g; s/;/\n/g' \
-                        | sed 's/^ *//; s/ *$//' | grep -Ev "$ALLOW"
+                        | sed 's/^ *//; s/"$//; s/ *$//' | grep -Ev "$ALLOW"
                       ;;
                   esac
                 done
@@ -160,8 +157,8 @@ jobs:
             exit 1
           fi
 
-          echo "::warning title=LGPL-3.0 needs legal review::psycopg/psycopg-binary is LGPL-3.0-only — temporary exception, pending legal review (PRD Lampiran 5). Not approved."
-          echo "Temporary exception recorded: LGPL-3.0-only (psycopg), pending legal review."
+          echo "::warning title=Pending legal review::Temporary owner-authorised exceptions: LGPL-3.0-only (psycopg/psycopg-binary) and MIT-0 (cffi via cryptography). Still pending formal legal review (PRD Lampiran 5)."
+          echo "Temporary exceptions recorded: LGPL-3.0-only (psycopg), MIT-0 (cffi)."
 
   frontend:
     name: Frontend (lint + test + build)

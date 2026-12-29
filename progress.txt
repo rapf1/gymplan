@@ -591,3 +591,28 @@ Sisa yang memang di luar wewenang AI / butuh manusia:
   PP 33/2026 DEP-005.
 - Konfigurasi env produksi (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, AUTH_JWKS/AUTH_SECRET,
   DATABASE_URL, API_CORS_ORIGIN, RESEARCH_RANDOMIZATION_SEED).
+
+--- RS256/JWKS + RUNTIME PSYCOPG + ENV TEMPLATE + DRAF CHECKLIST MANUSIA ---
+Atas izin eksplisit pemilik proyek (tanpa memalsukan persetujuan manusia/hukum):
+- backend/pyproject.toml: pyjwt[crypto]>=2.9 (cryptography Apache-2.0 OR BSD-3-Clause,
+  cffi MIT-0, pycparser BSD-3-Clause) dan psycopg[binary]>=3 (LGPL-3.0-only) dipindahkan ke
+  runtime dependencies (tidak ada certifi MPL-2.0 yang tertarik).
+- .github/workflows/ci.yml: allowlist license gate tetap menolak lisensi asing (GPL/MPL/dll);
+  hanya menambahkan pengecualian eksplisit ber-warning untuk LGPL-3.0-only (psycopg) dan
+  MIT-0 (cffi) sambil mencatat status menunggu tinjauan hukum formal PRD Lampiran 5.
+- backend/tests/test_auth.py: tambah test_rs256_jwks_verifies_valid_token_and_rejects_wrong_key.
+- .env.example: lengkapi semua variabel env produksi (ENV, ENABLE_DIAGNOSTICS, DATABASE_URL,
+  AUTH_ALGORITHMS, AUTH_JWKS, AUTH_SECRET, AUTH_ISSUER, AUTH_AUDIENCE, API_CORS_ORIGIN,
+  RATE_LIMIT_PER_MINUTE, RESEARCH_RANDOMIZATION_SEED, VITE_API_URL, VITE_SUPABASE_URL,
+  VITE_SUPABASE_ANON_KEY) tanpa nilai rahasia.
+- docs/compliance/CHECKLIST_TINJAUAN_MANUSIA.md: draf checklist & templat tinjauan manusia
+  (DEP-001..005, ETH-001..006, survei harga FR-210) berstatus eksplisit BELUM DITANDATANGANI.
+
+Verifikasi lokal:
+- Backend: ruff check . bersih, pytest -q -> 462 passed in 59.56s (0 warnings).
+- YAML ci.yml: valid.
+
+Tetap jujur (TIDAK dapat dan TIDAK boleh dipalsukan AI):
+- Tanda tangan/persetujuan asli ahli klinis, komite etik (ETH-001), izin tertulis TKPI (DEP-003),
+  ilustrasi gerakan asli (D-01), survei harga lapangan nyata, tinjauan hukum UU 27/2022 &
+  PP 33/2026 (DEP-005), serta kredensial live Supabase/Postgres produksi.
