@@ -18,7 +18,7 @@
     "milestone": "M0",
     "description": "Migrasi database dan row level security (NFR-008)",
     "check": "python -m pytest tests/test_rls.py",
-    "passes": false
+    "passes": true
   },
   {
     "id": "T-004",

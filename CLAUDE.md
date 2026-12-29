@@ -6,6 +6,7 @@ PWA perencana latihan beban dan makan untuk dewasa 19–60 tahun di Indonesia.
 - Test: python -m pytest -q
 - Test satu: python -m pytest tests/test_engine.py -k ut_01
 - Lint: ruff check .
+- Test DB/RLS: python -m pytest tests/test_rls.py  (bikin cluster Postgres sementara sendiri, tidak sentuh cluster sistem)
 
 ## Command frontend (jalanin dari folder frontend/)
 - Install: npm install
@@ -28,6 +29,7 @@ PWA perencana latihan beban dan makan untuk dewasa 19–60 tahun di Indonesia.
 - Engine yang ada sekarang baru acuan: belum ada pemilihan gerakan, cedera, deload, serat, air.
 - Gambar free-exercise-db nggak boleh dipakai (asalnya nggak jelas).
 - Jangan log jawaban skrining, berat badan, atau token.
+- Tabel berisi data pengguna wajib RLS + force; identitas dari `app.user_id` (SET LOCAL dari JWT), bukan dari body.
 - alergen NULL = "tidak diketahui", daftar kosong = sudah dicek nggak ada.
 
 ## Dokumen (baca kalau relevan, jangan di-@)

@@ -247,6 +247,27 @@ create table audit_log (
 
 Status `allergens` bernilai NULL berarti "tidak diketahui", sedangkan daftar kosong berarti sudah diperiksa dan tidak ada. Arm statis mematikan FR-207 dan kenaikan volume FR-103 (lihat L). `audit_log` tidak menyimpan data kesehatan.
 
+### I3a. Row level security dan identitas koneksi (NFR-008, NFR-014, NFR-015)
+
+Migrasi berversi ada di `backend/db/migrations/` (`0001_init`, `0002_rls`), masing-masing dengan pasangan `.rollback.sql`. `backend/db/schema.sql` tetap acuan PRD I3 dan tidak diubah.
+
+**Kontrak wajib untuk API.** Setiap transaksi **wajib** menetapkan identitas dari JWT terverifikasi sebelum menyentuh tabel:
+
+```sql
+begin;
+select set_config('app.user_id', :sub_from_verified_jwt, true);  -- true = SET LOCAL
+-- ... query ...
+commit;
+```
+
+- `true` membuat nilainya **hanya berlaku selama transaksi**. Saat `commit`/`rollback`, nilainya hilang, sehingga koneksi aman dipakai ulang oleh connection pool. Jangan pernah pakai `set` biasa (`is_local = false`), karena identitas akan bocor ke permintaan berikutnya di koneksi yang sama.
+- Sumber nilai **hanya** token yang sudah diverifikasi (`NFR-014`). Jangan pernah mengambil `user_id` dari body, query param, atau header buatan klien.
+- Tanpa identitas, policy mengevaluasi NULL sehingga **nol baris** terlihat (fail-closed), bukan semua baris.
+
+**Peran basis data.** `app_user` dan `reviewer` dibuat `NOLOGIN NOBYPASSRLS` dan tidak diberi privilege ke `PUBLIC`. API tersambung memakai akun login miliknya lalu `SET ROLE app_user`; RLS tetap berlaku karena `force row level security` aktif, termasuk untuk pemilik tabel. `reviewer` hanya punya `SELECT` pada katalog konten (`exercises`, `foods`, `food_prices`, `rule_versions`) dan **tidak** punya privilege apa pun pada tabel berisi data kesehatan (`NFR-015`).
+
+Tabel anak tanpa `user_id` (`clearances`, `plan_sessions`, `plan_items`, `workout_logs`, `meal_plan_items`) dijaga lewat `EXISTS` ke rantai induknya; `plan_items` dan `workout_logs` butuh dua lompatan. `audit_log` hanya menerima `SELECT` dan `INSERT` (append-only), dan `WITH CHECK` memaksa `actor_id` sama dengan pemanggil sehingga entri tidak bisa dipalsukan.
+
 ## I4. Kontrak API
 
 Semua endpoint berawalan `/v1`, memakai JSON, dan memerlukan header `Authorization: Bearer <JWT>` kecuali `/health`.
